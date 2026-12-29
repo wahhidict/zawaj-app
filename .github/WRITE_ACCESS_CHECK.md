@@ -1,0 +1,1 @@
+Temporary GitHub write-permission verification for the Zawaj app repository. This file will be removed after verification.
