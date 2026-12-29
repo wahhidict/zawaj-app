@@ -267,7 +267,7 @@ class _CandidateCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
           color: Colors.white,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.verified_user_outlined, size: 16, color: Color(0xFF0F5132)),
             SizedBox(width: 7),
             Text('احترام متبادل وخصوصية أولاً', style: TextStyle(fontSize: 11, color: Color(0xFF738078), fontWeight: FontWeight.w600)),
