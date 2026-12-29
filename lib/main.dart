@@ -37,7 +37,7 @@ class ZawajApp extends StatelessWidget {
         error: const Color(0xFFBD5B5B),
       ),
       scaffoldBackgroundColor: canvas,
-      textTheme: GoogleFonts.cairoTextTheme(),
+      textTheme: ThemeData.light().textTheme.apply(fontFamily: GoogleFonts.cairo().fontFamily),
       appBarTheme: const AppBarTheme(
         backgroundColor: canvas,
         foregroundColor: Color(0xFF16251E),
