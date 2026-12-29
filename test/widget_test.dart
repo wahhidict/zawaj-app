@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/screens/profile_setup_screen.dart';
+import 'package:zawaj_chat_app/screens/profile_setup_screen.dart';
 
 void main() {
   test('calculateAge handles a birthday that has already occurred this year', () {
