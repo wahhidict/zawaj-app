@@ -1,0 +1,284 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../app.dart';
+import '../widgets/ui.dart';
+import 'chat_screen.dart';
+
+class DiscoveryScreen extends StatefulWidget {
+  const DiscoveryScreen({super.key, required this.myProfile});
+  final Map<String, dynamic> myProfile;
+
+  @override
+  State<DiscoveryScreen> createState() => _DiscoveryScreenState();
+}
+
+class _DiscoveryScreenState extends State<DiscoveryScreen> {
+  late String _genderFilter;
+  List<Map<String, dynamic>> _candidates = [];
+  int _index = 0;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _genderFilter = widget.myProfile['gender'] == 'male' ? 'female' : 'male';
+    _loadCandidates();
+  }
+
+  Future<void> _loadCandidates() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final userId = supabase.auth.currentUser!.id;
+      final skippedRows = await supabase.from('skipped_users').select('skipped_user_id').eq('user_id', userId);
+      final skippedIds = skippedRows.map((row) => row['skipped_user_id'] as String).toSet();
+
+      final chatRows = await supabase
+          .from('chats')
+          .select('user1_id,user2_id')
+          .or('user1_id.eq.$userId,user2_id.eq.$userId');
+      final chatIds = <String>{};
+      for (final row in chatRows) {
+        final a = row['user1_id'] as String;
+        final b = row['user2_id'] as String;
+        chatIds.add(a == userId ? b : a);
+      }
+
+      final rows = await supabase
+          .from('discovery_profiles')
+          .select('id,name,age,gender,avatar_url,created_at')
+          .eq('gender', _genderFilter)
+          .order('created_at', ascending: false)
+          .limit(150);
+
+      final visible = rows.where((row) {
+        final id = row['id'] as String;
+        return id != userId && !skippedIds.contains(id) && !chatIds.contains(id);
+      }).map((row) => Map<String, dynamic>.from(row)).toList();
+
+      if (!mounted) return;
+      setState(() { _candidates = visible; _index = 0; _loading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = _messageFor(error); });
+    }
+  }
+
+  String _messageFor(Object error) {
+    if (error is PostgrestException && error.code == 'PGRST106') {
+      return 'لم يُفعّل مخطط zawaj في إعدادات Data API بعد.';
+    }
+    return 'تعذر تحميل الأشخاص الآن. تحقق من اتصال الإنترنت وحاول مجدداً.';
+  }
+
+  Future<void> _skip() async {
+    if (_busy || _index >= _candidates.length) return;
+    final candidate = _candidates[_index];
+    setState(() => _busy = true);
+    try {
+      await supabase.from('skipped_users').insert({
+        'user_id': supabase.auth.currentUser!.id,
+        'skipped_user_id': candidate['id'],
+      });
+    } catch (error) {
+      if (error is! PostgrestException || error.code != '23505') {
+        _toast('تعذر حفظ هذا الاختيار.');
+      }
+    } finally {
+      if (mounted) setState(() { _index++; _busy = false; });
+    }
+  }
+
+  Future<void> _like() async {
+    if (_busy || _index >= _candidates.length) return;
+    final candidate = _candidates[_index];
+    final currentId = supabase.auth.currentUser!.id;
+    final candidateId = candidate['id'] as String;
+    final first = currentId.compareTo(candidateId) < 0 ? currentId : candidateId;
+    final second = currentId.compareTo(candidateId) < 0 ? candidateId : currentId;
+
+    setState(() => _busy = true);
+    try {
+      var row = await supabase.from('chats').select('id').eq('user1_id', first).eq('user2_id', second).maybeSingle();
+      if (row == null) {
+        try {
+          row = await supabase.from('chats').insert({'user1_id': first, 'user2_id': second}).select('id').single();
+        } on PostgrestException catch (error) {
+          if (error.code != '23505') rethrow;
+          row = await supabase.from('chats').select('id').eq('user1_id', first).eq('user2_id', second).single();
+        }
+      }
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          chatId: row!['id'] as String,
+          otherUser: candidate,
+        ),
+      ));
+    } catch (_) {
+      _toast('تعذر فتح المحادثة. حاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = _index < _candidates.length ? _candidates[_index] : null;
+    return SafeArea(
+      child: Column(children: [
+        BrandHeader(
+          title: 'اكتشف',
+          subtitle: 'تعارف هادئ بنية جادة',
+          trailing: PopupMenuButton<String>(
+            tooltip: 'تصفية حسب الجنس',
+            icon: const Icon(Icons.tune_rounded, color: Color(0xFF0F5132), size: 26),
+            onSelected: (value) { setState(() => _genderFilter = value); _loadCandidates(); },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'female', child: Text('عرض الإناث')),
+              PopupMenuItem(value: 'male', child: Text('عرض الذكور')),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: Row(children: [
+            _filterChip('إناث', 'female'),
+            const SizedBox(width: 8),
+            _filterChip('ذكور', 'male'),
+            const Spacer(),
+            Text(_genderFilter == 'female' ? 'نساء' : 'رجال', style: const TextStyle(fontSize: 12, color: Color(0xFF7C8B82))),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? EmptyState(icon: Icons.cloud_off_rounded, title: 'تعذر عرض البطاقات', subtitle: _error!, action: OutlinedButton.icon(onPressed: _loadCandidates, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')))
+                  : candidate == null
+                      ? EmptyState(
+                          icon: Icons.favorite_border_rounded,
+                          title: 'وصلت إلى نهاية القائمة',
+                          subtitle: 'لا توجد ملفات جديدة ضمن هذا الاختيار حالياً. عد لاحقاً لاكتشاف أشخاص جدد.',
+                          action: OutlinedButton.icon(onPressed: _loadCandidates, icon: const Icon(Icons.refresh), label: const Text('تحديث القائمة')),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+                          child: Column(children: [
+                            Expanded(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 320),
+                                transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(.07, 0), end: Offset.zero).animate(animation), child: child)),
+                                child: _CandidateCard(key: ValueKey(candidate['id']), candidate: candidate),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              _actionButton(icon: Icons.close_rounded, color: const Color(0xFFBE6A6A), background: const Color(0xFFF9EDED), onTap: _skip, tooltip: 'تخطي'),
+                              const SizedBox(width: 28),
+                              _actionButton(icon: Icons.check_rounded, color: Colors.white, background: const Color(0xFF0F5132), onTap: _like, tooltip: 'ابدأ محادثة', large: true),
+                            ]),
+                            const SizedBox(height: 5),
+                          ]),
+                        ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _filterChip(String title, String value) {
+    final selected = _genderFilter == value;
+    return ChoiceChip(
+      label: Text(title),
+      selected: selected,
+      onSelected: (_) { if (_genderFilter != value) { setState(() => _genderFilter = value); _loadCandidates(); } },
+      selectedColor: const Color(0xFFE6F0E9),
+      backgroundColor: Colors.white,
+      side: BorderSide(color: selected ? const Color(0xFF0F5132) : const Color(0xFFE1E9E3)),
+      labelStyle: TextStyle(color: selected ? const Color(0xFF0F5132) : const Color(0xFF68786E), fontWeight: FontWeight.w700),
+    );
+  }
+
+  Widget _actionButton({required IconData icon, required Color color, required Color background, required VoidCallback onTap, required String tooltip, bool large = false}) {
+    final size = large ? 68.0 : 58.0;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        elevation: large ? 5 : 1,
+        shadowColor: background.withValues(alpha: .25),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _busy ? null : onTap,
+          child: SizedBox(width: size, height: size, child: Center(child: Icon(icon, size: large ? 31 : 29, color: color))),
+        ),
+      ),
+    );
+  }
+}
+
+class _CandidateCard extends StatelessWidget {
+  const _CandidateCard({super.key, required this.candidate});
+  final Map<String, dynamic> candidate;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = candidate['avatar_url'] as String?;
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [BoxShadow(color: const Color(0xFF193A28).withValues(alpha: .10), blurRadius: 28, offset: const Offset(0, 12))],
+      ),
+      child: Column(children: [
+        Expanded(
+          child: Stack(fit: StackFit.expand, children: [
+            if (photo != null && photo.isNotEmpty)
+              Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _photoPlaceholder())
+            else
+              _photoPlaceholder(),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xAA061C11)], stops: [0.48, 1]))),
+            Positioned(
+              right: 22, left: 22, bottom: 23,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: const Color(0xFFD4AF37).withValues(alpha: .95), borderRadius: BorderRadius.circular(20)),
+                  child: const Text('نية جادة', style: TextStyle(color: Color(0xFF26321D), fontWeight: FontWeight.w800, fontSize: 11)),
+                ),
+                const SizedBox(height: 10),
+                Text('${candidate['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 29, color: Colors.white, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black45, blurRadius: 12)])),
+                const SizedBox(height: 3),
+                Text('${candidate['age']} سنة', style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ]),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+          color: Colors.white,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+            Icon(Icons.verified_user_outlined, size: 16, color: Color(0xFF0F5132)),
+            SizedBox(width: 7),
+            Text('احترام متبادل وخصوصية أولاً', style: TextStyle(fontSize: 11, color: Color(0xFF738078), fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _photoPlaceholder() => Container(
+        color: const Color(0xFFEAF0EC),
+        child: const Center(child: Icon(Icons.person_rounded, size: 110, color: Color(0xFFB7C7BC))),
+      );
+}
