@@ -32,7 +32,6 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    final uid = supabase.auth.currentUser!.id;
     _messagesStream = supabase
         .from('messages')
         .stream(primaryKey: ['id'])
