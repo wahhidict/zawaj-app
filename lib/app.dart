@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -90,6 +92,9 @@ class _MainShellState extends State<MainShell> {
   late final Stream<List<Map<String, dynamic>>> _incomingLikes;
   late final Stream<List<Map<String, dynamic>>> _myChats;
   late final Stream<List<Map<String, dynamic>>> _unreadMessages;
+  StreamSubscription<List<Map<String, dynamic>>>? _likesNotificationSubscription;
+  final Set<String> _knownIncomingLikes = {};
+  bool _hasInitialLikesSnapshot = false;
 
   @override
   void initState() {
@@ -104,6 +109,56 @@ class _MainShellState extends State<MainShell> {
         .from('messages')
         .stream(primaryKey: ['id'])
         .eq('is_read', false);
+
+    _likesNotificationSubscription = _incomingLikes.listen(
+      _handleIncomingLikes,
+      onError: (_) {},
+    );
+  }
+
+  void _handleIncomingLikes(List<Map<String, dynamic>> rows) {
+    final newLikes = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final actorId = row['actor_id'];
+      final targetId = row['target_id'];
+      if (actorId is! String || targetId is! String) continue;
+      final key = '$actorId:$targetId';
+      if (!_hasInitialLikesSnapshot) {
+        _knownIncomingLikes.add(key);
+      } else if (_knownIncomingLikes.add(key)) {
+        newLikes.add(row);
+      }
+    }
+
+    if (!_hasInitialLikesSnapshot) {
+      _hasInitialLikesSnapshot = true;
+      return;
+    }
+    if (!mounted || newLikes.isEmpty) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(newLikes.length == 1
+                ? 'وصلك إعجاب جديد 💚'
+                : 'وصلك ${newLikes.length} إعجابات جديدة 💚'),
+            action: SnackBarAction(
+              label: 'عرض',
+              textColor: const Color(0xFFFFE6A6),
+              onPressed: () => setState(() => _index = 1),
+            ),
+          ),
+        );
+    });
+  }
+
+  @override
+  void dispose() {
+    _likesNotificationSubscription?.cancel();
+    super.dispose();
   }
 
   Widget _likesIcon({required bool selected}) {
