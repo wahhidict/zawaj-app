@@ -217,7 +217,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           sigmaX: candidate['photo_blurred'] == true ? 12 : 0,
                           sigmaY: candidate['photo_blurred'] == true ? 12 : 0,
                         ),
-                        child: Image.network(candidate['avatar_url'] as String!, fit: BoxFit.cover,
+                        child: Image.network(candidate['avatar_url'] as String, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const ColoredBox(
                             color: Color(0xFFEAF1EC),
                             child: Icon(Icons.person_rounded, size: 54, color: MawaddaPalette.emerald),
