@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 env:
-  SUPABASE_URL: https://tvylfueqtysgwroeoanm.supabase.co
-  SUPABASE_PUBLISHABLE_KEY: sb_publishable_NTMHzls_Th-t3vmvm_5M0w_w9Ws9zYY
+  SUPABASE_URL: https://ysyfbbzktxzbhhfmfker.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_8Rva_Jp12uUohCU3Ki-jkg_1upr5_eB
 
 jobs:
   build:
@@ -65,7 +65,7 @@ jobs:
       - name: Upload APK and source archive
         uses: actions/upload-artifact@v4
         with:
-          name: zawaj-app-release
+          name: mawadda-release
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             zawaj-source.tar.gz
