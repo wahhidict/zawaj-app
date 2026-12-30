@@ -32,15 +32,21 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final userId = supabase.auth.currentUser!.id;
-      final skippedRows = await supabase.from('skipped_users').select('skipped_user_id').eq('user_id', userId);
-      final skippedIds = skippedRows.map((row) => row['skipped_user_id'] as String).toSet();
-
-      final chatRows = await supabase
-          .from('chats')
-          .select('user1_id,user2_id')
-          .or('user1_id.eq.$userId,user2_id.eq.$userId');
+      final results = await Future.wait([
+        supabase.from('skipped_users').select('skipped_user_id').eq('user_id', userId),
+        supabase.from('chats').select('user1_id,user2_id').or('user1_id.eq.$userId,user2_id.eq.$userId'),
+        supabase.from('likes').select('target_id').eq('actor_id', userId),
+        supabase.from('blocks').select('blocker_id,blocked_id'),
+      ]);
+      final skippedIds = (results[0] as List).map((row) => row['skipped_user_id'] as String).toSet();
+      final likedIds = (results[2] as List).map((row) => row['target_id'] as String).toSet();
+      final blockedIds = <String>{};
+      for (final row in results[3] as List) {
+        blockedIds.add(row['blocker_id'] as String);
+        blockedIds.add(row['blocked_id'] as String);
+      }
       final chatIds = <String>{};
-      for (final row in chatRows) {
+      for (final row in results[1] as List) {
         final a = row['user1_id'] as String;
         final b = row['user2_id'] as String;
         chatIds.add(a == userId ? b : a);
@@ -55,7 +61,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
       final visible = rows.where((row) {
         final id = row['id'] as String;
-        return id != userId && !skippedIds.contains(id) && !chatIds.contains(id);
+        return id != userId &&
+            !skippedIds.contains(id) &&
+            !likedIds.contains(id) &&
+            !blockedIds.contains(id) &&
+            !chatIds.contains(id);
       }).map((row) => Map<String, dynamic>.from(row)).toList();
 
       if (!mounted) return;
@@ -68,7 +78,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   String _messageFor(Object error) {
     if (error is PostgrestException && error.code == 'PGRST106') {
-      return 'لم يُفعّل مخطط zawaj في إعدادات Data API بعد.';
+      return 'تعذر الوصول إلى بيانات الاكتشاف. تحقق من إعدادات اتصال مودة.';
     }
     return 'تعذر تحميل الأشخاص الآن. تحقق من اتصال الإنترنت وحاول مجدداً.';
   }
@@ -94,31 +104,32 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   Future<void> _like() async {
     if (_busy || _index >= _candidates.length) return;
     final candidate = _candidates[_index];
-    final currentId = supabase.auth.currentUser!.id;
     final candidateId = candidate['id'] as String;
-    final first = currentId.compareTo(candidateId) < 0 ? currentId : candidateId;
-    final second = currentId.compareTo(candidateId) < 0 ? candidateId : currentId;
-
     setState(() => _busy = true);
     try {
-      var row = await supabase.from('chats').select('id').eq('user1_id', first).eq('user2_id', second).maybeSingle();
-      if (row == null) {
-        try {
-          row = await supabase.from('chats').insert({'user1_id': first, 'user2_id': second}).select('id').single();
-        } on PostgrestException catch (error) {
-          if (error.code != '23505') rethrow;
-          row = await supabase.from('chats').select('id').eq('user1_id', first).eq('user2_id', second).single();
-        }
-      }
+      final result = await supabase.rpc('like_profile', params: {
+        'p_target_id': candidateId,
+      });
+      final match = (result as List).first as Map<String, dynamic>;
       if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ChatScreen(
-          chatId: row!['id'] as String,
-          otherUser: candidate,
-        ),
-      ));
+      setState(() => _index++);
+      if (match['matched'] == true && match['chat_id'] != null) {
+        _toast('إنها مطابقة متبادلة! يمكنكما بدء الحديث الآن 💚');
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            chatId: match['chat_id'] as String,
+            otherUser: candidate,
+          ),
+        ));
+      } else {
+        _toast('تم إرسال الإعجاب. ستبدأ المحادثة إذا بادلك الطرف الآخر الإعجاب.');
+      }
+    } on PostgrestException catch (error) {
+      _toast(error.message.contains('unavailable')
+          ? 'لا يمكن التفاعل مع هذا الملف.'
+          : 'تعذر إرسال الإعجاب. حاول مرة أخرى.');
     } catch (_) {
-      _toast('تعذر فتح المحادثة. حاول مرة أخرى.');
+      _toast('تعذر إرسال الإعجاب. تحقق من الاتصال وحاول مجدداً.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -183,7 +194,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                               _actionButton(icon: Icons.close_rounded, color: const Color(0xFFBE6A6A), background: const Color(0xFFF9EDED), onTap: _skip, tooltip: 'تخطي'),
                               const SizedBox(width: 28),
-                              _actionButton(icon: Icons.check_rounded, color: Colors.white, background: const Color(0xFF0F5132), onTap: _like, tooltip: 'ابدأ محادثة', large: true),
+                              _actionButton(icon: Icons.check_rounded, color: Colors.white, background: const Color(0xFF0F5132), onTap: _like, tooltip: 'إعجاب', large: true),
                             ]),
                             const SizedBox(height: 5),
                           ]),
