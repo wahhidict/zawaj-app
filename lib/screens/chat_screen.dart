@@ -70,6 +70,60 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _handleSafetyAction(String action) async {
+    final uid = supabase.auth.currentUser!.id;
+    final otherId = widget.otherUser['id'] as String;
+    if (action == 'block') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('حظر الحساب؟'),
+          content: const Text('لن يتمكن أي منكما من رؤية المحادثة أو إرسال رسائل للآخر بعد الحظر.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حظر')),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+      try {
+        await supabase.from('blocks').insert({'blocker_id': uid, 'blocked_id': otherId});
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حظر الحساب.')));
+      } catch (_) {
+        _message('تعذر حظر الحساب. حاول مجدداً.');
+      }
+      return;
+    }
+
+    final category = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('ما سبب الإبلاغ؟'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'fake_profile'), child: const Text('حساب وهمي أو انتحال')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'harassment'), child: const Text('إساءة أو مضايقة')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'scam'), child: const Text('احتيال أو طلب أموال')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'inappropriate_content'), child: const Text('محتوى غير لائق')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'underage'), child: const Text('اشتباه بأن العمر دون 18')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'other'), child: const Text('سبب آخر')),
+        ],
+      ),
+    );
+    if (category == null) return;
+    try {
+      await supabase.from('reports').insert({
+        'reporter_id': uid,
+        'reported_id': otherId,
+        'category': category,
+      });
+      if (mounted) _message('تم استلام بلاغك. شكراً لمساعدتنا في حماية المجتمع.');
+    } catch (_) {
+      _message('تعذر إرسال البلاغ. حاول مجدداً.');
+    }
+  }
+
   void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -89,6 +143,16 @@ class _ChatScreenState extends State<ChatScreen> {
             const Text('محادثة خاصة', style: TextStyle(fontSize: 10, color: Color(0xFF7C8B82))),
           ])),
         ]),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'خيارات الأمان',
+            onSelected: _handleSafetyAction,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: ListTile(leading: Icon(Icons.flag_outlined), title: Text('الإبلاغ عن الحساب'), dense: true)),
+              PopupMenuItem(value: 'block', child: ListTile(leading: Icon(Icons.block_rounded), title: Text('حظر هذا الحساب'), dense: true)),
+            ],
+          ),
+        ],
       ),
       body: Column(children: [
         Container(
