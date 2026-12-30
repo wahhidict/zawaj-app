@@ -112,7 +112,8 @@ class _MainShellState extends State<MainShell> {
     _unreadMessages = supabase
         .from('messages')
         .stream(primaryKey: ['id'])
-        .eq('is_read', false);
+        .eq('is_read', false)
+        .asBroadcastStream();
 
     _likesNotificationSubscription = _incomingLikes.listen(
       _handleIncomingLikes,
