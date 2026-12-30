@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/auth_screen.dart';
 import 'screens/chats_screen.dart';
 import 'screens/discovery_screen.dart';
+import 'screens/likes_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_setup_screen.dart';
 
@@ -85,11 +86,22 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  late final Stream<List<Map<String, dynamic>>> _incomingLikes;
+
+  @override
+  void initState() {
+    super.initState();
+    _incomingLikes = supabase
+        .from('likes')
+        .stream(primaryKey: ['actor_id', 'target_id'])
+        .eq('target_id', supabase.auth.currentUser!.id);
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       DiscoveryScreen(myProfile: widget.profile),
+      const LikesScreen(),
       const ChatsScreen(),
       ProfileScreen(profile: widget.profile),
     ];
@@ -100,10 +112,38 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (value) => setState(() => _index = value),
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE7F0EA),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.favorite_outline_rounded), selectedIcon: Icon(Icons.favorite_rounded), label: 'اكتشف'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline_rounded), selectedIcon: Icon(Icons.chat_bubble_rounded), label: 'محادثاتي'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'حسابي'),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore_rounded),
+            label: 'اكتشف',
+          ),
+          NavigationDestination(
+            icon: StreamBuilder<List<Map<String, dynamic>>>(
+              stream: _incomingLikes,
+              builder: (context, snapshot) {
+                final count = snapshot.data?.length ?? 0;
+                return count == 0
+                    ? const Icon(Icons.favorite_border_rounded)
+                    : Badge(
+                        label: Text(count > 99 ? '99+' : '$count'),
+                        child: const Icon(Icons.favorite_border_rounded),
+                      );
+              },
+            ),
+            selectedIcon: const Icon(Icons.favorite_rounded),
+            label: 'الإعجابات',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            selectedIcon: Icon(Icons.chat_bubble_rounded),
+            label: 'محادثاتي',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'حسابي',
+          ),
         ],
       ),
     );
