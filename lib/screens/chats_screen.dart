@@ -4,8 +4,17 @@ import '../app.dart';
 import '../widgets/ui.dart';
 import 'chat_screen.dart';
 
-class ChatsScreen extends StatelessWidget {
+class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key});
+
+  @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  int _refreshVersion = 0;
+
+  void _refreshAfterBlock() => setState(() => _refreshVersion++);
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +24,7 @@ class ChatsScreen extends StatelessWidget {
         const BrandHeader(title: 'محادثاتي', subtitle: 'تواصل باحترام ووضوح'),
         Expanded(
           child: StreamBuilder<List<Map<String, dynamic>>>(
+            key: ValueKey(_refreshVersion),
             stream: supabase.from('chats').stream(primaryKey: ['id']).order('updated_at', ascending: false),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -45,7 +55,7 @@ class ChatsScreen extends StatelessWidget {
                           child: Text((chat['last_message'] as String?)?.isNotEmpty == true ? chat['last_message'] as String : 'ابدأ الحديث برسالة لطيفة', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF849088), fontSize: 12)),
                         ),
                         trailing: Text(_time(chat['updated_at'] as String?), style: const TextStyle(fontSize: 10, color: Color(0xFF9AA59E))),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(chatId: chat['id'] as String, otherUser: person))),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(chatId: chat['id'] as String, otherUser: person, onBlocked: _refreshAfterBlock))),
                       );
                     },
                   );
