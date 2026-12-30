@@ -3,7 +3,7 @@
 The current release work adds:
 - An incoming-likes inbox and a live in-app badge.
 - A stable message stream keyed by message ID, with ID-based de-duplication to avoid duplicate rendering.
-- Two original locally bundled OGG cues for outgoing and incoming messages, with a persistent mute switch.
+- Two original locally bundled MP3 cues for outgoing and incoming messages, with a persistent mute switch.
 - Automatic scroll-to-latest only while the reader is already near the bottom; older-message reading is preserved.
 - Per-chat and navigation unread-message counters, plus pending-like counts that exclude existing matches.
 - A foreground in-app snackbar when a new like arrives, with a shortcut to the likes inbox.
