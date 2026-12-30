@@ -89,9 +89,9 @@ legacy = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
 (res / 'mipmap-anydpi/ic_launcher.xml').write_text(legacy, encoding='utf-8')
 
 colors = res / 'values/colors.xml'
-existing = colors.read_text(encoding='utf-8') if colors.exists() else '<resources>\\n</resources>\\n'
+existing = colors.read_text(encoding='utf-8') if colors.exists() else '<resources>\n</resources>\n'
 if 'mawadda_launcher_background' not in existing:
-    existing = existing.replace('</resources>', '    <color name="mawadda_launcher_background">#0F5132</color>\\n</resources>')
+    existing = existing.replace('</resources>', '    <color name="mawadda_launcher_background">#0F5132</color>\n</resources>')
 colors.write_text(existing, encoding='utf-8')
 
 manifest = Path('android/app/src/main/AndroidManifest.xml')
