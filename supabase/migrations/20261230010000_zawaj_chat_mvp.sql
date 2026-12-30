@@ -1,193 +1,182 @@
--- Zawaj / Mawadda MVP database migration.
--- This is intentionally isolated in schema `zawaj` to avoid touching Wasel's public tables.
+-- Mawadda standalone Supabase schema.
+-- Apply only to the dedicated Mawadda project (ysyfbbzktxzbhhfmfker).
+-- This migration must never be applied to Wasel's Supabase project.
 
-create schema if not exists zawaj;
-grant usage on schema zawaj to authenticated, service_role;
-alter role authenticator set pgrst.db_schemas = 'public, graphql_public, zawaj';
-notify pgrst, 'reload config';
-alter default privileges for role postgres in schema zawaj revoke all on tables from authenticated;
-alter default privileges for role postgres in schema zawaj grant all on tables to service_role;
+create extension if not exists pgcrypto;
 
-create table if not exists zawaj.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null check (char_length(btrim(name)) between 2 and 60),
-  birth_date date not null,
+  birth_date date not null check (birth_date <= (current_date - interval '18 years')::date),
   age integer not null check (age between 18 and 120),
-  gender text not null check (gender in ('male', 'female')),
+  gender text not null check (gender in ('male','female')),
   avatar_url text,
   created_at timestamptz not null default now(),
-  constraint profiles_birth_date_adult check (birth_date <= (current_date - interval '18 years')::date)
+  updated_at timestamptz not null default now()
 );
+create index if not exists profiles_discovery_idx on public.profiles(gender, created_at desc);
 
-create or replace function zawaj.set_profile_age()
+create or replace function public.set_profile_age()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  if new.birth_date is null then raise exception 'birth_date is required'; end if;
-  if new.birth_date > (current_date - interval '18 years')::date then
+  if new.birth_date is null or new.birth_date > (current_date - interval '18 years')::date then
     raise exception 'Users must be at least 18 years old';
   end if;
   new.age := extract(year from age(current_date, new.birth_date))::integer;
+  new.updated_at := now();
   return new;
 end;
 $$;
-drop trigger if exists trg_set_profile_age on zawaj.profiles;
-create trigger trg_set_profile_age before insert or update of birth_date on zawaj.profiles
-for each row execute function zawaj.set_profile_age();
+drop trigger if exists trg_set_profile_age on public.profiles;
+create trigger trg_set_profile_age before insert or update of birth_date on public.profiles
+for each row execute function public.set_profile_age();
 
-create table if not exists zawaj.skipped_users (
-  user_id uuid not null references zawaj.profiles(id) on delete cascade,
-  skipped_user_id uuid not null references zawaj.profiles(id) on delete cascade,
+create table if not exists public.skipped_users (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  skipped_user_id uuid not null references public.profiles(id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (user_id, skipped_user_id),
-  constraint skipped_users_not_self check (user_id <> skipped_user_id)
+  check (user_id <> skipped_user_id)
 );
+create index if not exists skipped_users_skipped_user_id_idx on public.skipped_users(skipped_user_id);
 
-create table if not exists zawaj.chats (
+create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
-  user1_id uuid not null references zawaj.profiles(id) on delete cascade,
-  user2_id uuid not null references zawaj.profiles(id) on delete cascade,
+  user1_id uuid not null references public.profiles(id) on delete cascade,
+  user2_id uuid not null references public.profiles(id) on delete cascade,
   last_message text,
   updated_at timestamptz not null default now(),
-  constraint chats_distinct_users check (user1_id <> user2_id),
-  constraint chats_canonical_user_order check (user1_id < user2_id),
-  constraint chats_unique_pair unique (user1_id, user2_id)
+  created_at timestamptz not null default now(),
+  check (user1_id < user2_id),
+  unique (user1_id, user2_id)
 );
-create index if not exists chats_user1_updated_idx on zawaj.chats (user1_id, updated_at desc);
-create index if not exists chats_user2_updated_idx on zawaj.chats (user2_id, updated_at desc);
+create index if not exists chats_user1_updated_idx on public.chats(user1_id, updated_at desc);
+create index if not exists chats_user2_updated_idx on public.chats(user2_id, updated_at desc);
 
-create table if not exists zawaj.messages (
+create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
-  chat_id uuid not null references zawaj.chats(id) on delete cascade,
-  sender_id uuid not null references zawaj.profiles(id) on delete cascade,
+  chat_id uuid not null references public.chats(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id) on delete cascade,
   content text not null check (char_length(btrim(content)) between 1 and 5000),
   is_read boolean not null default false,
   created_at timestamptz not null default now()
 );
-create index if not exists messages_chat_created_idx on zawaj.messages (chat_id, created_at asc);
+create index if not exists messages_chat_created_idx on public.messages(chat_id, created_at asc);
+create index if not exists messages_sender_id_idx on public.messages(sender_id);
+create index if not exists messages_unread_idx on public.messages(chat_id, is_read) where is_read = false;
 
-alter table zawaj.profiles enable row level security;
-alter table zawaj.skipped_users enable row level security;
-alter table zawaj.chats enable row level security;
-alter table zawaj.messages enable row level security;
-
--- Profiles: full profile data (including date of birth) is private to its owner.
-drop policy if exists profiles_select_own on zawaj.profiles;
-create policy profiles_select_own on zawaj.profiles for select to authenticated using ((select auth.uid()) = id);
-drop policy if exists profiles_insert_own on zawaj.profiles;
-create policy profiles_insert_own on zawaj.profiles for insert to authenticated with check ((select auth.uid()) = id);
-drop policy if exists profiles_update_own on zawaj.profiles;
-create policy profiles_update_own on zawaj.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
-drop policy if exists profiles_delete_own on zawaj.profiles;
-create policy profiles_delete_own on zawaj.profiles for delete to authenticated using ((select auth.uid()) = id);
-
--- Skipped users: users can only manage their own skip list.
-drop policy if exists skipped_users_select_own on zawaj.skipped_users;
-create policy skipped_users_select_own on zawaj.skipped_users for select to authenticated using ((select auth.uid()) = user_id);
-drop policy if exists skipped_users_insert_own on zawaj.skipped_users;
-create policy skipped_users_insert_own on zawaj.skipped_users for insert to authenticated
-with check ((select auth.uid()) = user_id and skipped_user_id <> (select auth.uid()));
-drop policy if exists skipped_users_delete_own on zawaj.skipped_users;
-create policy skipped_users_delete_own on zawaj.skipped_users for delete to authenticated using ((select auth.uid()) = user_id);
-
--- Chats: only participants can read/create a chat; no client-side participant or preview mutation.
-drop policy if exists chats_select_participant on zawaj.chats;
-create policy chats_select_participant on zawaj.chats for select to authenticated
-using ((select auth.uid()) = user1_id or (select auth.uid()) = user2_id);
-drop policy if exists chats_insert_participant on zawaj.chats;
-create policy chats_insert_participant on zawaj.chats for insert to authenticated
-with check (((select auth.uid()) = user1_id or (select auth.uid()) = user2_id) and user1_id < user2_id);
-
--- Messages: access is inherited only from participant membership in the parent chat.
-drop policy if exists messages_select_participant on zawaj.messages;
-create policy messages_select_participant on zawaj.messages for select to authenticated using (
-  exists (select 1 from zawaj.chats c where c.id = messages.chat_id
-    and ((select auth.uid()) = c.user1_id or (select auth.uid()) = c.user2_id))
-);
-drop policy if exists messages_insert_participant on zawaj.messages;
-create policy messages_insert_participant on zawaj.messages for insert to authenticated with check (
-  sender_id = (select auth.uid()) and exists (
-    select 1 from zawaj.chats c where c.id = messages.chat_id
-      and ((select auth.uid()) = c.user1_id or (select auth.uid()) = c.user2_id))
-);
-drop policy if exists messages_update_recipient_read on zawaj.messages;
-create policy messages_update_recipient_read on zawaj.messages for update to authenticated using (
-  sender_id <> (select auth.uid()) and exists (
-    select 1 from zawaj.chats c where c.id = messages.chat_id
-      and ((select auth.uid()) = c.user1_id or (select auth.uid()) = c.user2_id))
-) with check (
-  is_read = true and sender_id <> (select auth.uid()) and exists (
-    select 1 from zawaj.chats c where c.id = messages.chat_id
-      and ((select auth.uid()) = c.user1_id or (select auth.uid()) = c.user2_id))
-);
-
-revoke all on all tables in schema zawaj from authenticated;
-grant select, insert, update, delete on zawaj.profiles to authenticated;
-grant select, insert, delete on zawaj.skipped_users to authenticated;
-grant select, insert on zawaj.chats to authenticated;
-grant select, insert on zawaj.messages to authenticated;
-grant update (is_read) on zawaj.messages to authenticated;
-
--- This view exposes only discovery-safe fields; birth_date remains private.
-create or replace view zawaj.discovery_profiles with (security_barrier = true) as
-select id, name, extract(year from age(current_date, birth_date))::integer as age, gender, avatar_url, created_at
-from zawaj.profiles where id <> (select auth.uid());
-revoke all on zawaj.discovery_profiles from public, anon;
-grant select on zawaj.discovery_profiles to authenticated;
-
--- Update the chat preview in a trigger; clients cannot write the preview themselves.
-create or replace function zawaj.update_chat_preview()
+create or replace function public.update_chat_preview()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  update zawaj.chats set last_message = left(new.content, 250), updated_at = new.created_at where id = new.chat_id;
+  update public.chats set last_message = left(new.content, 250), updated_at = new.created_at
+  where id = new.chat_id;
   return new;
 end;
 $$;
-revoke all on function zawaj.set_profile_age() from public, anon, authenticated;
-revoke all on function zawaj.update_chat_preview() from public, anon, authenticated;
-drop trigger if exists trg_update_chat_preview on zawaj.messages;
-create trigger trg_update_chat_preview after insert on zawaj.messages
-for each row execute function zawaj.update_chat_preview();
+drop trigger if exists trg_update_chat_preview on public.messages;
+create trigger trg_update_chat_preview after insert on public.messages
+for each row execute function public.update_chat_preview();
 
--- Public read access is intentional for profile photos; write/list/delete are folder-scoped to the owner.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('avatars', 'avatars', true, 5242880, array['image/jpeg','image/png','image/webp'])
-on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
-  allowed_mime_types = excluded.allowed_mime_types;
+alter table public.profiles enable row level security;
+alter table public.skipped_users enable row level security;
+alter table public.chats enable row level security;
+alter table public.messages enable row level security;
 
-drop policy if exists zawaj_avatars_upload_own_folder on storage.objects;
-create policy zawaj_avatars_upload_own_folder on storage.objects for insert to authenticated
-with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
-drop policy if exists zawaj_avatars_list_own_folder on storage.objects;
-create policy zawaj_avatars_list_own_folder on storage.objects for select to authenticated
-using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
-drop policy if exists zawaj_avatars_update_own_folder on storage.objects;
-create policy zawaj_avatars_update_own_folder on storage.objects for update to authenticated
-using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
-with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
-drop policy if exists zawaj_avatars_delete_own_folder on storage.objects;
-create policy zawaj_avatars_delete_own_folder on storage.objects for delete to authenticated
-using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "profiles authenticated read public fields" on public.profiles;
+create policy "profiles authenticated read public fields" on public.profiles
+for select to authenticated using (true);
+drop policy if exists "profiles insert own" on public.profiles;
+create policy "profiles insert own" on public.profiles
+for insert to authenticated with check (id = (select auth.uid()));
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles
+for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
-do $$ begin
-  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='zawaj' and tablename='messages') then
-    alter publication supabase_realtime add table zawaj.messages;
+drop policy if exists "skips read own" on public.skipped_users;
+create policy "skips read own" on public.skipped_users
+for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "skips insert own" on public.skipped_users;
+create policy "skips insert own" on public.skipped_users
+for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "skips delete own" on public.skipped_users;
+create policy "skips delete own" on public.skipped_users
+for delete to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "chats read participants" on public.chats;
+create policy "chats read participants" on public.chats
+for select to authenticated using (user1_id = (select auth.uid()) or user2_id = (select auth.uid()));
+drop policy if exists "chats create participants" on public.chats;
+create policy "chats create participants" on public.chats
+for insert to authenticated with check (
+  (user1_id = (select auth.uid()) or user2_id = (select auth.uid())) and user1_id < user2_id
+);
+
+drop policy if exists "messages read participants" on public.messages;
+create policy "messages read participants" on public.messages
+for select to authenticated using (
+  exists (select 1 from public.chats c where c.id = chat_id
+    and (c.user1_id = (select auth.uid()) or c.user2_id = (select auth.uid())))
+);
+drop policy if exists "messages send as self" on public.messages;
+create policy "messages send as self" on public.messages
+for insert to authenticated with check (
+  sender_id = (select auth.uid()) and exists (
+    select 1 from public.chats c where c.id = chat_id
+      and (c.user1_id = (select auth.uid()) or c.user2_id = (select auth.uid())))
+);
+drop policy if exists "recipient marks messages read" on public.messages;
+create policy "recipient marks messages read" on public.messages
+for update to authenticated using (
+  sender_id <> (select auth.uid()) and exists (
+    select 1 from public.chats c where c.id = chat_id
+      and (c.user1_id = (select auth.uid()) or c.user2_id = (select auth.uid())))
+) with check (
+  is_read = true and sender_id <> (select auth.uid()) and exists (
+    select 1 from public.chats c where c.id = chat_id
+      and (c.user1_id = (select auth.uid()) or c.user2_id = (select auth.uid())))
+);
+
+revoke select on public.profiles from authenticated;
+grant select (id,name,age,gender,avatar_url,created_at,updated_at) on public.profiles to authenticated;
+grant insert, update on public.profiles to authenticated;
+grant select, insert, delete on public.skipped_users to authenticated;
+grant select, insert on public.chats to authenticated;
+grant select, insert on public.messages to authenticated;
+grant update (is_read) on public.messages to authenticated;
+
+create or replace view public.discovery_profiles
+with (security_invoker = true, security_barrier = true) as
+select id,name,age,gender,avatar_url,created_at from public.profiles;
+grant select on public.discovery_profiles to authenticated;
+
+revoke all on function public.set_profile_age() from public, anon, authenticated;
+revoke all on function public.update_chat_preview() from public, anon, authenticated;
+grant execute on function public.update_chat_preview() to service_role;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('avatars','avatars',true,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=true,file_size_limit=5242880,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+
+drop policy if exists "avatar images public read" on storage.objects;
+create policy "avatar images public read" on storage.objects
+for select to public using (bucket_id='avatars');
+drop policy if exists "users upload own avatar" on storage.objects;
+create policy "users upload own avatar" on storage.objects
+for insert to authenticated with check (bucket_id='avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "users update own avatar" on storage.objects;
+create policy "users update own avatar" on storage.objects
+for update to authenticated using (bucket_id='avatars' and (storage.foldername(name))[1]=(select auth.uid())::text)
+with check (bucket_id='avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists "users delete own avatar" on storage.objects;
+create policy "users delete own avatar" on storage.objects
+for delete to authenticated using (bucket_id='avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='chats') then
+    alter publication supabase_realtime add table public.chats;
   end if;
-  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='zawaj' and tablename='chats') then
-    alter publication supabase_realtime add table zawaj.chats;
-  end if;
-end $$;
-
--- Keep the stored age column synchronized after birthdays; the discovery view also computes age live.
-do $$ begin
-  if not exists (select 1 from cron.job where jobname = 'zawaj-refresh-profile-ages') then
-    perform cron.schedule(
-      'zawaj-refresh-profile-ages',
-      '5 0 * * *',
-      $job$
-        update zawaj.profiles
-        set age = extract(year from age(current_date, birth_date))::integer
-        where age <> extract(year from age(current_date, birth_date))::integer;
-      $job$
-    );
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='messages') then
+    alter publication supabase_realtime add table public.messages;
   end if;
 end $$;
