@@ -159,23 +159,20 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final content = _controller.text.trim();
     if (content.isEmpty || _sending) return;
-    final previousValue = _controller.value;
     setState(() => _sending = true);
-    _controller.clear();
     try {
       await supabase.from('messages').insert({
         'chat_id': widget.chatId,
         'sender_id': supabase.auth.currentUser!.id,
         'content': content,
       });
+      _controller.clear();
       unawaited(ChatSoundService.instance.playSend());
     } on PostgrestException catch (error) {
-      if (_controller.text.isEmpty) _controller.value = previousValue;
       _message(error.code == '42501'
           ? 'لم تعد هذه المحادثة متاحة. ربما تم حظر أحد الحسابين.'
           : 'تعذر إرسال الرسالة. تحقق من الاتصال وحاول مجدداً.');
     } catch (_) {
-      if (_controller.text.isEmpty) _controller.value = previousValue;
       _message('تعذر إرسال الرسالة. حاول مجدداً.');
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -444,12 +441,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Row(children: [
                   IconButton(
                     tooltip: 'إضافة إيموجي',
-                    onPressed: _openEmojiPicker,
+                    onPressed: _sending ? null : _openEmojiPicker,
                     icon: const Icon(Icons.emoji_emotions_outlined, color: Color(0xFF0F5132), size: 25),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _controller,
+                      enabled: !_sending,
                       minLines: 1,
                       maxLines: 5,
                       textInputAction: TextInputAction.newline,
