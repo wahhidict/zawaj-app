@@ -58,6 +58,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           .from('discovery_profiles')
           .select('id,name,age,gender,avatar_url,created_at')
           .eq('gender', _genderFilter)
+          .gte('age', _minAge)
+          .lte('age', _maxAge)
           .order('created_at', ascending: false)
           .limit(150);
 
@@ -67,9 +69,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             !skippedIds.contains(id) &&
             !likedIds.contains(id) &&
             !blockedIds.contains(id) &&
-            !chatIds.contains(id) &&
-            ((row['age'] as num?)?.toInt() ?? 0) >= _minAge &&
-            ((row['age'] as num?)?.toInt() ?? 999) <= _maxAge;
+            !chatIds.contains(id);
       }).map((row) => Map<String, dynamic>.from(row)).toList();
 
       if (!mounted) return;
