@@ -27,5 +27,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/audio/mawadda_send.ogg
-    - assets/audio/mawadda_receive.ogg
+    - assets/audio/mawadda_send.mp3
+    - assets/audio/mawadda_receive.mp3

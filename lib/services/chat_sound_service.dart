@@ -51,12 +51,12 @@ class ChatSoundService {
 
   Future<void> playSend() => _play(
         _sendPlayer,
-        'audio/mawadda_send.ogg',
+        'audio/mawadda_send.mp3',
       );
 
   Future<void> playReceive() => _play(
         _receivePlayer,
-        'audio/mawadda_receive.ogg',
+        'audio/mawadda_receive.mp3',
       );
 
   Future<void> _play(AudioPlayer player, String asset) async {
