@@ -18,7 +18,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     super.initState();
     _stream = supabase.from('notifications').stream(primaryKey: ['id'])
       .eq('user_id', supabase.auth.currentUser!.id)
-      .order('created_at', ascending: false);
+      .order('created_at', ascending: false).asBroadcastStream();
   }
 
   Future<void> _open(Map<String, dynamic> item) async {
