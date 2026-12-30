@@ -172,7 +172,6 @@ class _ChatScreenState extends State<ChatScreen> {
           SimpleDialogOption(onPressed: () => Navigator.pop(context, 'harassment'), child: const Text('إساءة أو مضايقة')),
           SimpleDialogOption(onPressed: () => Navigator.pop(context, 'scam'), child: const Text('احتيال أو طلب أموال')),
           SimpleDialogOption(onPressed: () => Navigator.pop(context, 'inappropriate_content'), child: const Text('محتوى غير لائق')),
-          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'inappropriate_content'), child: const Text('محتوى غير لائق')),
           SimpleDialogOption(onPressed: () => Navigator.pop(context, 'underage'), child: const Text('اشتباه بأن العمر دون 18')),
           SimpleDialogOption(onPressed: () => Navigator.pop(context, 'other'), child: const Text('سبب آخر')),
         ],
@@ -238,12 +237,14 @@ class _ChatScreenState extends State<ChatScreen> {
         stream: _blocksStream,
         builder: (context, blockSnapshot) {
           final blocks = blockSnapshot.data ?? [];
-          final block = blocks.cast<Map<String, dynamic>?>().firstWhere(
-            (row) => row != null &&
-                ((row['blocker_id'] == uid && row['blocked_id'] == otherId) ||
-                 (row['blocker_id'] == otherId && row['blocked_id'] == uid)),
-            orElse: () => null,
-          );
+          Map<String, dynamic>? block;
+          for (final row in blocks) {
+            if ((row['blocker_id'] == uid && row['blocked_id'] == otherId) ||
+                (row['blocker_id'] == otherId && row['blocked_id'] == uid)) {
+              block = row;
+              break;
+            }
+          }
           if (block != null) {
             final iBlocked = block['blocker_id'] == uid;
             return Center(
