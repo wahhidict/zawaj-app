@@ -5,9 +5,10 @@ import '../app.dart';
 import '../widgets/ui.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.chatId, required this.otherUser});
+  const ChatScreen({super.key, required this.chatId, required this.otherUser, this.onBlocked});
   final String chatId;
   final Map<String, dynamic> otherUser;
+  final VoidCallback? onBlocked;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -89,6 +90,7 @@ class _ChatScreenState extends State<ChatScreen> {
       try {
         await supabase.from('blocks').insert({'blocker_id': uid, 'blocked_id': otherId});
         if (!mounted) return;
+        widget.onBlocked?.call();
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حظر الحساب.')));
       } catch (_) {
