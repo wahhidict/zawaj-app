@@ -28,7 +28,7 @@ create index if not exists profiles_discovery_marital_idx on public.profiles(mar
 
 create or replace view public.discovery_profiles
 with (security_invoker = true, security_barrier = true) as
-select id,name,age,gender,avatar_url,city,education,marital_status,photo_blurred,created_at
+select id,name,age,gender,avatar_url,created_at,city,education,marital_status,photo_blurred
 from public.profiles;
 
 grant select (city,education,marital_status,photo_blurred) on public.profiles to authenticated;
