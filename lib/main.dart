@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config/app_config.dart';
+import 'services/chat_sound_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +14,7 @@ Future<void> main() async {
     publishableKey: AppConfig.supabasePublishableKey,
     postgrestOptions: const PostgrestClientOptions(schema: AppConfig.schema),
   );
+  await ChatSoundService.instance.initialize();
   runApp(const ZawajApp());
 }
 
