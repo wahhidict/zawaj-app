@@ -30,6 +30,8 @@
 1. `20261230010000_zawaj_chat_mvp.sql`
 2. `20261230020000_save_profile_via_scoped_rpc.sql`
 3. `20261230030000_matching_likes_blocks_reports.sql`
+4. `20261230040000_index_report_foreign_keys.sql`
+5. `20261230050000_move_definer_helpers_private.sql`
 
 الجداول: `profiles`, `skipped_users`, `chats`, `messages`, `likes`, `blocks`, `reports`.
 
