@@ -1,48 +1,57 @@
 # مَوَدَّة — تطبيق التعارف الجاد والزواج
 
-تطبيق Flutter عربي باتجاه RTL، متصل بمشروع Supabase عبر مخطط مستقل اسمه `zawaj`. المستودع منفصل عن مشروع واصل؛ لا توجد ملفات أو جداول عامة خاصة بواصل ضمن مصدر التطبيق.
+تطبيق Android مبني بـ Flutter، عربي بالكامل وبدعم RTL، وقاعدة بيانات مستقلة على Supabase.
 
-## وظائف نسخة MVP
+## البنية الحالية
 
-- إنشاء حساب وتسجيل دخول بالبريد الإلكتروني وكلمة المرور عبر Supabase Auth.
-- إعداد ملف شخصي بالاسم وتاريخ الميلاد والجنس وصورة اختيارية. يشترط العمر 18 عاماً أو أكثر.
-- تصفح الملفات الشخصية المناسبة حسب الجنس، وتخطي الملفات أو بدء محادثة.
-- قائمة محادثات ورسائل فورية عبر Supabase Realtime.
-- تخزين الصور في Bucket `avatars`، مع سياسات RLS وقيود وصول خاصة بكل مستخدم.
-- قاعدة البيانات في schema `zawaj` مع سياسات RLS على الجداول.
+- مستودع المصدر: `wahhidict/zawaj-app`، الفرع `main`.
+- Supabase project: `ysyfbbzktxzbhhfmfker` (Mawadda فقط).
+- API: `https://ysyfbbzktxzbhhfmfker.supabase.co`.
+- Database schema: `public`.
+- Storage bucket: `avatars`.
+- يستخدم التطبيق Publishable key فقط؛ يمنع وضع service-role أو أي secret في APK.
 
-## إعداد Supabase الحالي
+**هذا المشروع مستقل عن WASEL. لا تطبق أي Migration من هذا المستودع على مشروع WASEL.**
 
-- Project: `wasel-storage` (ref: `tvylfueqtysgwroeoanm`)
-- API URL: `https://tvylfueqtysgwroeoanm.supabase.co`
-- Schema: `zawaj`
-- Storage bucket: `avatars`
+## الوظائف الموجودة في المصدر
 
-يستخدم التطبيق Publishable key فقط. لا تضع `service_role` أو أي مفتاح سري في تطبيق الهاتف. قاعدة البيانات نفسها مستضافة ضمن مشروع Supabase المستخدم لواصل، لكن جداول مودة موجودة في schema مستقل؛ لا تُعدّل جداول `public` الخاصة بواصل.
-
-## تنزيل المصدر
-
-أصبحت ملفات Flutter الأساسية موجودة مباشرة في المستودع بعد أول تشغيل ناجح لسير العمل. ويُرفق أرشيف المصدر مع APK ضمن الـArtifact الناجح.
-
-## التشغيل محلياً
-
-```bash
-bash tool/initialize.sh
-flutter run
-```
-
-تجاوز إعدادات Supabase عند الحاجة عبر `--dart-define=SUPABASE_URL=...` و`--dart-define=SUPABASE_PUBLISHABLE_KEY=...`.
-
-## بناء APK
-
-كل Push إلى `main` يشغّل GitHub Actions: إعادة تجميع المصدر وفك الأرشيف، إنشاء ملفات Android/iOS الأصلية، تثبيت الحزم، تشغيل `flutter analyze` والاختبارات، ثم بناء Release APK. بعد نجاح العملية، نزّل Artifact باسم `zawaj-app-release` من صفحة Actions؛ يتضمن APK وأرشيف المصدر.
-
-**مهم:** المستودع يحتوي الآن على مصدر MVP وسير عمل البناء. لا تعتبر APK جاهزاً للتثبيت قبل نجاح GitHub Actions وظهور ملف `app-release.apk` ضمن Artifacts.
+- تسجيل بالبريد وكلمة المرور، وتسجيل دخول واستعادة كلمة المرور.
+- إعداد ملف أساسي: الاسم، تاريخ الميلاد (18+)، الجنس، وصورة اختيارية.
+- اكتشاف الملفات الشخصية.
+- إعجاب متبادل: لا تُنشأ محادثة إلا بعد إعجاب الطرفين.
+- قائمة المحادثات ورسائل نصية مع Realtime ومؤشرات القراءة.
+- حظر وإبلاغ من شاشة المحادثة.
+- سياسات RLS، وصلاحيات أقل امتيازاً، ودالة آمنة لحفظ ملف المستخدم دون كشف تاريخ الميلاد.
+- صور الملفات الشخصية في Storage bucket مخصص.
 
 ## قاعدة البيانات
 
-المايغريشن موجود داخل `supabase/migrations/20261230010000_zawaj_chat_mvp.sql`. تم التحقق من وجود جداول `profiles`, `skipped_users`, `chats`, `messages` ضمن schema `zawaj` وتفعيل RLS عليها.
+تُطبّق ملفات `supabase/migrations` بالترتيب الزمني على مشروع Mawadda فقط:
+1. `20261230010000_zawaj_chat_mvp.sql`
+2. `20261230020000_save_profile_via_scoped_rpc.sql`
+3. `20261230030000_matching_likes_blocks_reports.sql`
 
-## حدود هذه النسخة
+الجداول: `profiles`, `skipped_users`, `chats`, `messages`, `likes`, `blocks`, `reports`.
 
-هذه نسخة MVP للتجربة وليست خدمة إنتاج نهائية. لا تتضمن توثيق هوية، أو بلاغات وحظر، أو مراجعة محتوى، أو مطابقة متبادلة قبل بدء المحادثة. شرط العمر يعتمد على تاريخ ميلاد يقدمه المستخدم ولا يمثل تحققاً رسمياً من الهوية أو العمر.
+## بناء APK
+
+كل Push إلى `main` يشغّل GitHub Actions:
+- Flutter analyze
+- Flutter tests
+- Release APK
+- أرشيف المصدر
+
+افتح تبويب Actions في GitHub، واختر أحدث تشغيل ناجح، ثم نزّل Artifact باسم `mawadda-release`. لا تعتبر APK صالحاً للتوزيع إلا بعد نجاح جميع خطوات البناء وظهور Artifact.
+
+## تشغيل محلياً
+
+```bash
+bash tool/initialize.sh
+flutter run --dart-define=SUPABASE_URL=https://ysyfbbzktxzbhhfmfker.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+## حدود الاختبار
+
+نجاح التحليل والبناء لا يثبت وحده نجاح تجربة الهاتف. قبل الإطلاق العام يجب اجتياز اختبار قبول بحسابين مستقلين: التسجيل، حفظ الملف، ظهور الملف في الاكتشاف، إعجاب متبادل، فتح المحادثة للطرفين، تبادل الرسائل فورياً، بقاء السجل بعد إعادة الدخول، ومنع الطرف الثالث من قراءة المحادثة. كما يجب اختبار الحظر والإبلاغ عملياً.
+
+التحقق الحالي من العمر يعتمد على تاريخ ميلاد يدخله المستخدم ولا يعد توثيق هوية رسمياً. يجب مراجعة البلاغات من لوحة إدارة قبل الإطلاق العام؛ لا توجد في هذه النسخة لوحة مشرفين مكتملة أو خدمة مراجعة بشرية آلية.
