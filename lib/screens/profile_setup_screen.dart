@@ -84,13 +84,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     setState(() => _busy = true);
     try {
       final avatarUrl = await _uploadAvatar();
-      await supabase.from('profiles').upsert({
-        'id': widget.userId,
-        'name': _name.text.trim(),
-        'birth_date': _birthDate!.toIso8601String().split('T').first,
-        'age': _age,
-        'gender': _gender,
-        'avatar_url': avatarUrl,
+      await supabase.rpc('save_my_profile', params: {
+        'p_name': _name.text.trim(),
+        'p_birth_date': _birthDate!.toIso8601String().split('T').first,
+        'p_age': _age,
+        'p_gender': _gender,
+        'p_avatar_url': avatarUrl,
       });
       widget.onSaved();
     } on StorageException catch (error) {
