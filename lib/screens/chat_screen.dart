@@ -40,8 +40,7 @@ class _ChatScreenState extends State<ChatScreen> {
         .order('created_at', ascending: true);
     _blocksStream = supabase
         .from('blocks')
-        .stream(primaryKey: ['blocker_id', 'blocked_id'])
-        .or('blocker_id.eq.$uid,blocked_id.eq.$uid');
+        .stream(primaryKey: ['blocker_id', 'blocked_id']);
   }
 
   @override
