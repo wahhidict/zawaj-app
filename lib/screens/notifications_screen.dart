@@ -133,11 +133,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: Icon(_icon(type), color: color, size: 21)),
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('\${item['title'] ?? 'إشعار جديد'}',
+                        Text('${item['title'] ?? 'إشعار جديد'}',
                           style: TextStyle(fontWeight: read ? FontWeight.w700 : FontWeight.w900,
                             fontSize: 13, color: MawaddaPalette.ink)),
                         const SizedBox(height: 4),
-                        Text('\${item['body'] ?? ''}',
+                        Text('${item['body'] ?? ''}',
                           style: const TextStyle(fontSize: 11, height: 1.5, color: MawaddaPalette.muted)),
                         const SizedBox(height: 6),
                         Text(time, style: const TextStyle(fontSize: 9, color: MawaddaPalette.muted)),
