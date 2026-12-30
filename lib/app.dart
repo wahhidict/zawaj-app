@@ -7,6 +7,7 @@ import 'screens/discovery_screen.dart';
 import 'screens/likes_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_setup_screen.dart';
+import 'utils/chat_helpers.dart';
 
 final supabase = Supabase.instance.client;
 
@@ -87,14 +88,64 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
   late final Stream<List<Map<String, dynamic>>> _incomingLikes;
+  late final Stream<List<Map<String, dynamic>>> _myChats;
+  late final Stream<List<Map<String, dynamic>>> _unreadMessages;
 
   @override
   void initState() {
     super.initState();
+    final uid = supabase.auth.currentUser!.id;
     _incomingLikes = supabase
         .from('likes')
         .stream(primaryKey: ['actor_id', 'target_id'])
-        .eq('target_id', supabase.auth.currentUser!.id);
+        .eq('target_id', uid);
+    _myChats = supabase.from('chats').stream(primaryKey: ['id']);
+    _unreadMessages = supabase
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('is_read', false);
+  }
+
+  Widget _likesIcon({required bool selected}) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _incomingLikes,
+      builder: (context, likesSnapshot) {
+        return StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _myChats,
+          builder: (context, chatsSnapshot) {
+            final count = pendingIncomingLikeCount(
+              incomingLikes: likesSnapshot.data ?? const [],
+              chats: chatsSnapshot.data ?? const [],
+              userId: supabase.auth.currentUser!.id,
+            );
+            final icon = Icon(selected ? Icons.favorite_rounded : Icons.favorite_border_rounded);
+            if (count == 0) return icon;
+            return Badge(
+              label: Text(count > 99 ? '99+' : '$count'),
+              child: icon,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _chatsIcon({required bool selected}) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _unreadMessages,
+      builder: (context, snapshot) {
+        final count = unreadMessageCount(
+          snapshot.data ?? const [],
+          supabase.auth.currentUser!.id,
+        );
+        final icon = Icon(selected ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded);
+        if (count == 0) return icon;
+        return Badge(
+          label: Text(count > 99 ? '99+' : '$count'),
+          child: icon,
+        );
+      },
+    );
   }
 
   @override
@@ -119,24 +170,13 @@ class _MainShellState extends State<MainShell> {
             label: 'اكتشف',
           ),
           NavigationDestination(
-            icon: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _incomingLikes,
-              builder: (context, snapshot) {
-                final count = snapshot.data?.length ?? 0;
-                return count == 0
-                    ? const Icon(Icons.favorite_border_rounded)
-                    : Badge(
-                        label: Text(count > 99 ? '99+' : '$count'),
-                        child: const Icon(Icons.favorite_border_rounded),
-                      );
-              },
-            ),
-            selectedIcon: const Icon(Icons.favorite_rounded),
+            icon: _likesIcon(selected: false),
+            selectedIcon: _likesIcon(selected: true),
             label: 'الإعجابات',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
+          NavigationDestination(
+            icon: _chatsIcon(selected: false),
+            selectedIcon: _chatsIcon(selected: true),
             label: 'محادثاتي',
           ),
           const NavigationDestination(
