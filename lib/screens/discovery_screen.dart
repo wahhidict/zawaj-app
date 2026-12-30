@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +19,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   late String _genderFilter;
   int _minAge = 18;
   int _maxAge = 75;
+  String _cityFilter = 'الكل';
+  String _educationFilter = 'الكل';
+  String _maritalFilter = 'الكل';
   List<Map<String, dynamic>> _candidates = [];
   int _index = 0;
   bool _loading = true;
@@ -56,8 +61,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
       final rows = await supabase
           .from('discovery_profiles')
-          .select('id,name,age,gender,avatar_url,created_at')
-          .eq('gender', _genderFilter)
+          .select('id,name,age,gender,avatar_url,city,education,marital_status,photo_blurred,created_at')
+          .match({
+            'gender': _genderFilter,
+            if (_cityFilter != 'الكل') 'city': _cityFilter,
+            if (_educationFilter != 'الكل') 'education': _educationFilter,
+            if (_maritalFilter != 'الكل') 'marital_status': _maritalFilter,
+          })
           .gte('age', _minAge)
           .lte('age', _maxAge)
           .order('created_at', ascending: false)
@@ -186,7 +196,34 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _filterDropdown(
+                label: 'المدينة',
+                value: _cityFilter,
+                options: const ['الكل','دمشق','ريف دمشق','حلب','حمص','حماة','اللاذقية','طرطوس','إدلب','درعا','السويداء','دير الزور','الرقة','الحسكة','القنيطرة','خارج سوريا'],
+                onChanged: (value) { setState(() => _cityFilter = value); _loadCandidates(); },
+              ),
+              _filterDropdown(
+                label: 'التعليم',
+                value: _educationFilter,
+                options: const ['الكل','غير محدد','ثانوية','معهد','دبلوم','بكالوريوس','ماجستير','دكتوراه','أخرى'],
+                onChanged: (value) { setState(() => _educationFilter = value); _loadCandidates(); },
+              ),
+              _filterDropdown(
+                label: 'الحالة',
+                value: _maritalFilter,
+                options: const ['الكل','غير محدد','أعزب','متزوج','مطلق','أرمل'],
+                onChanged: (value) { setState(() => _maritalFilter = value); _loadCandidates(); },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
@@ -280,6 +317,35 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
+  Widget _filterDropdown({
+    required String label,
+    required String value,
+    required List<String> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E9E3)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isDense: true,
+          borderRadius: BorderRadius.circular(14),
+          style: const TextStyle(fontSize: 12, color: Color(0xFF33483B), fontWeight: FontWeight.w700),
+          items: options.map((option) => DropdownMenuItem(
+            value: option,
+            child: Text(option == 'الكل' ? '$label: الكل' : option, overflow: TextOverflow.ellipsis),
+          )).toList(),
+          onChanged: (next) { if (next != null) onChanged(next); },
+        ),
+      ),
+    );
+  }
+
   Widget _actionButton({required IconData icon, required Color color, required Color background, required VoidCallback onTap, required String tooltip, bool large = false}) {
     final size = large ? 68.0 : 58.0;
     return Tooltip(
@@ -299,13 +365,25 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 }
 
-class _CandidateCard extends StatelessWidget {
+class _CandidateCard extends StatefulWidget {
   const _CandidateCard({super.key, required this.candidate});
   final Map<String, dynamic> candidate;
 
   @override
+  State<_CandidateCard> createState() => _CandidateCardState();
+}
+
+class _CandidateCardState extends State<_CandidateCard> {
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final candidate = widget.candidate;
     final photo = candidate['avatar_url'] as String?;
+    final shouldBlur = candidate['photo_blurred'] == true && !_revealed;
+    final city = candidate['city'] as String? ?? 'غير محدد';
+    final education = candidate['education'] as String? ?? 'غير محدد';
+    final marital = candidate['marital_status'] as String? ?? 'غير محدد';
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
@@ -316,43 +394,76 @@ class _CandidateCard extends StatelessWidget {
       ),
       child: Column(children: [
         Expanded(
-          child: Stack(fit: StackFit.expand, children: [
-            if (photo != null && photo.isNotEmpty)
-              Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _photoPlaceholder())
-            else
-              _photoPlaceholder(),
-            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xAA061C11)], stops: [0.48, 1]))),
-            Positioned(
-              right: 22, left: 22, bottom: 23,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFD4AF37).withValues(alpha: .95), borderRadius: BorderRadius.circular(20)),
-                  child: const Text('نية جادة', style: TextStyle(color: Color(0xFF26321D), fontWeight: FontWeight.w800, fontSize: 11)),
+          child: GestureDetector(
+            onTap: candidate['photo_blurred'] == true ? () => setState(() => _revealed = !_revealed) : null,
+            child: Stack(fit: StackFit.expand, children: [
+              if (photo != null && photo.isNotEmpty)
+                ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: shouldBlur ? 13 : 0, sigmaY: shouldBlur ? 13 : 0),
+                  child: Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _photoPlaceholder()),
+                )
+              else
+                _photoPlaceholder(),
+              if (shouldBlur && photo != null && photo.isNotEmpty)
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .48), borderRadius: BorderRadius.circular(22)),
+                    child: const Row(children: [
+                      Icon(Icons.visibility_rounded, color: Colors.white, size: 15),
+                      SizedBox(width: 6),
+                      Text('اضغط لعرض الصورة', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Text('${candidate['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 29, color: Colors.white, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black45, blurRadius: 12)])),
-                const SizedBox(height: 3),
-                Text('${candidate['age']} سنة', style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ]),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xAA061C11)], stops: [0.42, 1]))),
+              Positioned(
+                right: 22, left: 22, bottom: 20,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: const Color(0xFFD4AF37).withValues(alpha: .95), borderRadius: BorderRadius.circular(20)),
+                    child: const Text('نية جادة', style: TextStyle(color: Color(0xFF26321D), fontWeight: FontWeight.w800, fontSize: 11)),
+                  ),
+                  const SizedBox(height: 9),
+                  Text('${candidate['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 27, color: Colors.white, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black45, blurRadius: 12)])),
+                  const SizedBox(height: 4),
+                  Text('${candidate['age']} سنة  •  $city', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: Colors.white, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ]),
+          ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-          color: Colors.white,
-          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.verified_user_outlined, size: 16, color: Color(0xFF0F5132)),
-            SizedBox(width: 7),
-            Text('احترام متبادل وخصوصية أولاً', style: TextStyle(fontSize: 11, color: Color(0xFF738078), fontWeight: FontWeight.w600)),
-          ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              _detailChip(Icons.school_outlined, education),
+              _detailChip(Icons.favorite_border_rounded, marital),
+            ],
+          ),
         ),
       ]),
     );
   }
 
+  Widget _detailChip(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(color: const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(18)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 14, color: const Color(0xFF0F5132)),
+      const SizedBox(width: 5),
+      Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF52645A), fontWeight: FontWeight.w700)),
+    ]),
+  );
+
   Widget _photoPlaceholder() => Container(
-        color: const Color(0xFFEAF0EC),
-        child: const Center(child: Icon(Icons.person_rounded, size: 110, color: Color(0xFFB7C7BC))),
-      );
+    color: const Color(0xFFEAF0EC),
+    child: const Center(child: Icon(Icons.person_rounded, size: 110, color: Color(0xFFB7C7BC))),
+  );
 }
