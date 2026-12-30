@@ -166,8 +166,10 @@ class _ChatScreenState extends State<ChatScreen> {
         'sender_id': supabase.auth.currentUser!.id,
         'content': content,
       });
-      _controller.clear();
-      unawaited(ChatSoundService.instance.playSend());
+      if (mounted) {
+        _controller.clear();
+        unawaited(ChatSoundService.instance.playSend());
+      }
     } on PostgrestException catch (error) {
       _message(error.code == '42501'
           ? 'لم تعد هذه المحادثة متاحة. ربما تم حظر أحد الحسابين.'
