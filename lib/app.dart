@@ -47,7 +47,7 @@ class _ProfileGateState extends State<ProfileGate> {
   Future<Map<String, dynamic>?> _loadProfile() async {
     return supabase
         .from('profiles')
-        .select()
+        .select('id,name,age,gender,avatar_url,created_at,updated_at')
         .eq('id', widget.userId)
         .maybeSingle();
   }
@@ -142,7 +142,7 @@ class _SetupErrorScreen extends StatelessWidget {
 
 String _friendlyError(Object? error) {
   if (error is PostgrestException && error.code == 'PGRST106') {
-    return 'يجب إضافة مخطط zawaj إلى Exposed schemas من إعدادات Data API في Supabase.';
+    return 'تعذر الوصول إلى واجهة قاعدة البيانات. تحقق من إعدادات Data API.';
   }
   return error?.toString() ?? 'حدث خطأ غير متوقع.';
 }
