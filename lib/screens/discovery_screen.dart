@@ -119,6 +119,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           builder: (_) => ChatScreen(
             chatId: match['chat_id'] as String,
             otherUser: candidate,
+            onBlocked: _loadCandidates,
           ),
         ));
       } else {
