@@ -136,17 +136,24 @@ for update to authenticated using (
       and (c.user1_id = (select auth.uid()) or c.user2_id = (select auth.uid())))
 );
 
-revoke select on public.profiles from authenticated;
+-- Remove broad default Supabase grants; RLS is an additional row-level guard, not a substitute for least privilege.
+revoke all on public.profiles, public.skipped_users, public.chats, public.messages from anon, authenticated;
+
 grant select (id,name,age,gender,avatar_url,created_at,updated_at) on public.profiles to authenticated;
-grant insert, update on public.profiles to authenticated;
-grant select, insert, delete on public.skipped_users to authenticated;
-grant select, insert on public.chats to authenticated;
-grant select, insert on public.messages to authenticated;
+grant insert (id,name,birth_date,age,gender,avatar_url) on public.profiles to authenticated;
+grant update (name,birth_date,age,gender,avatar_url) on public.profiles to authenticated;
+
+grant select, insert (user_id,skipped_user_id), delete on public.skipped_users to authenticated;
+grant select on public.chats to authenticated;
+grant insert (user1_id,user2_id) on public.chats to authenticated;
+grant select on public.messages to authenticated;
+grant insert (chat_id,sender_id,content) on public.messages to authenticated;
 grant update (is_read) on public.messages to authenticated;
 
 create or replace view public.discovery_profiles
 with (security_invoker = true, security_barrier = true) as
 select id,name,age,gender,avatar_url,created_at from public.profiles;
+revoke all on public.discovery_profiles from anon, authenticated;
 grant select on public.discovery_profiles to authenticated;
 
 revoke all on function public.set_profile_age() from public, anon, authenticated;
