@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app.dart';
 import '../widgets/ui.dart';
+import '../services/chat_sound_service.dart';
+import '../utils/chat_helpers.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.chatId, required this.otherUser, this.onBlocked});
@@ -19,6 +23,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollController = ScrollController();
   bool _sending = false;
   bool _markingRead = false;
+  bool _isNearBottom = true;
+  bool _hasInitialScroll = false;
+  bool _showJumpToLatest = false;
+  String? _lastRenderedMessageId;
+  final Set<String> _knownMessageIds = {};
+  bool _hasProcessedInitialMessageSnapshot = false;
   late final Stream<List<Map<String, dynamic>>> _messagesStream;
   late final Stream<List<Map<String, dynamic>>> _blocksStream;
 
@@ -32,6 +42,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_handleScrollPosition);
     _messagesStream = supabase
         .from('messages')
         .stream(primaryKey: ['id'])
@@ -42,8 +53,62 @@ class _ChatScreenState extends State<ChatScreen> {
         .stream(primaryKey: ['blocker_id', 'blocked_id']);
   }
 
+  void _handleScrollPosition() {
+    if (!_scrollController.hasClients) return;
+    final nearBottom = _scrollController.position.extentAfter < 140;
+    if (nearBottom != _isNearBottom) {
+      _isNearBottom = nearBottom;
+      if (nearBottom && _showJumpToLatest && mounted) {
+        setState(() => _showJumpToLatest = false);
+      }
+    }
+  }
+
+  void _followLatestMessage({required bool force}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (!force && !_isNearBottom) {
+        if (!_showJumpToLatest) setState(() => _showJumpToLatest = true);
+        return;
+      }
+      _isNearBottom = true;
+      if (_showJumpToLatest) setState(() => _showJumpToLatest = false);
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  void _jumpToLatest() => _followLatestMessage(force: true);
+
+  void _handleMessageSnapshot(List<Map<String, dynamic>> messages) {
+    final uid = supabase.auth.currentUser!.id;
+    if (!_hasProcessedInitialMessageSnapshot) {
+      _knownMessageIds.addAll(
+        messages.map((message) => message['id'] as String),
+      );
+      _hasProcessedInitialMessageSnapshot = true;
+      return;
+    }
+
+    var hasNewIncomingMessage = false;
+    for (final message in messages) {
+      final id = message['id'] as String;
+      if (_knownMessageIds.add(id) && message['sender_id'] != uid) {
+        hasNewIncomingMessage = true;
+      }
+    }
+
+    if (hasNewIncomingMessage) {
+      unawaited(ChatSoundService.instance.playReceive());
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScrollPosition);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -95,20 +160,21 @@ class _ChatScreenState extends State<ChatScreen> {
     final content = _controller.text.trim();
     if (content.isEmpty || _sending) return;
     setState(() => _sending = true);
-    _controller.clear();
     try {
       await supabase.from('messages').insert({
         'chat_id': widget.chatId,
         'sender_id': supabase.auth.currentUser!.id,
         'content': content,
       });
+      if (mounted) {
+        _controller.clear();
+        unawaited(ChatSoundService.instance.playSend());
+      }
     } on PostgrestException catch (error) {
-      _controller.text = content;
       _message(error.code == '42501'
           ? 'لم تعد هذه المحادثة متاحة. ربما تم حظر أحد الحسابين.'
           : 'تعذر إرسال الرسالة. تحقق من الاتصال وحاول مجدداً.');
     } catch (_) {
-      _controller.text = content;
       _message('تعذر إرسال الرسالة. حاول مجدداً.');
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -285,15 +351,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Center(child: CircularProgressIndicator());
                   if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الرسائل. تحقق من الاتصال.'));
-                  final byId = <String, Map<String, dynamic>>{};
-                  for (final row in snapshot.data ?? <Map<String, dynamic>>[]) {
-                    byId[row['id'] as String] = row;
-                  }
-                  final messages = byId.values.toList()
-                    ..sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _markUnreadAsRead(messages));
+                  final messages = deduplicateMessages(
+                    snapshot.data ?? <Map<String, dynamic>>[],
+                  );
+                  _handleMessageSnapshot(messages);
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _markUnreadAsRead(messages),
+                  );
                   if (messages.isEmpty) return const Center(child: Text('ابدأ المحادثة بكلمة طيبة 🌿', style: TextStyle(color: Color(0xFF829087))));
-                  return ListView.builder(
+                  final latestId = messages.last['id'] as String;
+                  if (_lastRenderedMessageId != latestId) {
+                    final shouldFollow = !_hasInitialScroll || _isNearBottom;
+                    _lastRenderedMessageId = latestId;
+                    _hasInitialScroll = true;
+                    _followLatestMessage(force: shouldFollow);
+                  }
+                  return Stack(
+                    children: [
+                      ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
                     itemCount: messages.length,
@@ -329,6 +404,33 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       );
                     },
+                  ),
+                      if (_showJumpToLatest)
+                        Positioned(
+                          bottom: 14,
+                          left: 14,
+                          child: Material(
+                            color: Colors.white,
+                            elevation: 5,
+                            shadowColor: const Color(0xFF0B3D2E).withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(24),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(24),
+                              onTap: _jumpToLatest,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(Icons.keyboard_double_arrow_down_rounded, size: 18, color: Color(0xFF0B3D2E)),
+                                  SizedBox(width: 6),
+                                  Text('رسائل جديدة', style: TextStyle(
+                                    color: Color(0xFF0B3D2E), fontSize: 11, fontWeight: FontWeight.w800,
+                                  )),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -341,12 +443,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Row(children: [
                   IconButton(
                     tooltip: 'إضافة إيموجي',
-                    onPressed: _openEmojiPicker,
+                    onPressed: _sending ? null : _openEmojiPicker,
                     icon: const Icon(Icons.emoji_emotions_outlined, color: Color(0xFF0F5132), size: 25),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _controller,
+                      enabled: !_sending,
                       minLines: 1,
                       maxLines: 5,
                       textInputAction: TextInputAction.newline,

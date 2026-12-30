@@ -1,5 +1,15 @@
 import 'package:flutter/material.dart';
 
+class MawaddaPalette {
+  static const emerald = Color(0xFF0B3D2E);
+  static const emeraldLight = Color(0xFF17664B);
+  static const gold = Color(0xFFC5A45B);
+  static const canvas = Color(0xFFFAF8F3);
+  static const ink = Color(0xFF182A22);
+  static const muted = Color(0xFF77847B);
+  static const line = Color(0xFFE9E4D9);
+}
+
 class BrandHeader extends StatelessWidget {
   const BrandHeader({super.key, required this.title, this.subtitle, this.trailing});
   final String title;
@@ -8,18 +18,26 @@ class BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 14),
-        child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF182A20))),
-            if (subtitle != null) ...[
-              const SizedBox(height: 3),
-              Text(subtitle!, style: const TextStyle(fontSize: 12, color: Color(0xFF7C8B82))),
-            ],
-          ])),
-          if (trailing != null) trailing!,
-        ]),
-      );
+    padding: const EdgeInsets.fromLTRB(22, 18, 22, 14),
+    child: Row(children: [
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(
+            fontSize: 24, height: 1.25, fontWeight: FontWeight.w900,
+            color: MawaddaPalette.ink, letterSpacing: -.3,
+          )),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(subtitle!, style: const TextStyle(
+              fontSize: 12, color: MawaddaPalette.muted, height: 1.5,
+            )),
+          ],
+        ],
+      )),
+      if (trailing != null) trailing!,
+    ]),
+  );
 }
 
 class AvatarView extends StatelessWidget {
@@ -32,26 +50,41 @@ class AvatarView extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasUrl = url != null && url!.trim().isNotEmpty;
     return Container(
-      width: size,
-      height: size,
+      width: size, height: size,
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xFFE8F0EA),
-        border: Border.all(color: const Color(0xFFD6E2D9), width: 1),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [MawaddaPalette.gold, Color(0xFFE9DDBD), MawaddaPalette.emeraldLight],
+        ),
+        boxShadow: [
+          BoxShadow(color: MawaddaPalette.emerald.withValues(alpha: .10),
+            blurRadius: 9, offset: const Offset(0, 3)),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: hasUrl
-          ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallback())
-          : _fallback(),
+      child: Container(
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+        padding: const EdgeInsets.all(2),
+        child: ClipOval(
+          child: hasUrl
+            ? Image.network(url!, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _fallback())
+            : _fallback(),
+        ),
+      ),
     );
   }
 
-  Widget _fallback() => Center(
-        child: Text(
-          (name?.trim().isNotEmpty ?? false) ? name!.trim().substring(0, 1) : 'م',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F5132)),
-        ),
-      );
+  Widget _fallback() => Container(
+    color: const Color(0xFFE9EFE9),
+    alignment: Alignment.center,
+    child: Text(
+      (name?.trim().isNotEmpty ?? false) ? name!.trim().substring(0, 1) : 'م',
+      style: TextStyle(fontSize: size * .40, fontWeight: FontWeight.w900,
+        color: MawaddaPalette.emerald),
+    ),
+  );
 }
 
 class EmptyState extends StatelessWidget {
@@ -63,21 +96,35 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 30),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: const BoxDecoration(color: Color(0xFFE8F0EA), shape: BoxShape.circle),
-              child: Icon(icon, size: 38, color: const Color(0xFF0F5132)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 30),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 88, height: 88,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFFF2EAD7), Color(0xFFE8EFE9)],
             ),
-            const SizedBox(height: 18),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 7),
-            Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF748178), height: 1.6)),
-            if (action != null) ...[const SizedBox(height: 18), action!],
-          ]),
+            border: Border.all(color: const Color(0xFFE6D9B9)),
+            boxShadow: [BoxShadow(
+              color: MawaddaPalette.emerald.withValues(alpha: .07),
+              blurRadius: 18, offset: const Offset(0, 7),
+            )],
+          ),
+          child: Icon(icon, size: 38, color: MawaddaPalette.emerald),
         ),
-      );
+        const SizedBox(height: 20),
+        Text(title, textAlign: TextAlign.center, style: const TextStyle(
+          fontSize: 18, fontWeight: FontWeight.w900, color: MawaddaPalette.ink,
+        )),
+        const SizedBox(height: 8),
+        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(
+          color: MawaddaPalette.muted, height: 1.7, fontSize: 12,
+        )),
+        if (action != null) ...[const SizedBox(height: 20), action!],
+      ]),
+    ),
+  );
 }

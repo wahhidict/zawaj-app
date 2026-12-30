@@ -11,6 +11,7 @@ class LikesScreen extends StatefulWidget {
 
 class _LikesScreenState extends State<LikesScreen> {
   late final Stream<List<Map<String, dynamic>>> _likesStream;
+  late final Stream<List<Map<String, dynamic>>> _chatsStream;
   final Set<String> _busy = {};
 
   @override
@@ -21,6 +22,7 @@ class _LikesScreenState extends State<LikesScreen> {
         .stream(primaryKey: ['actor_id', 'target_id'])
         .eq('target_id', supabase.auth.currentUser!.id)
         .order('created_at', ascending: false);
+    _chatsStream = supabase.from('chats').stream(primaryKey: ['id']);
   }
 
   Future<void> _likeBack(Map<String, dynamic> person) async {
@@ -84,8 +86,32 @@ class _LikesScreenState extends State<LikesScreen> {
                   subtitle: 'عندما يعجب بك أحد، ستجد ملفه هنا ويمكنك مبادلته الإعجاب.',
                 );
               }
-              final ids = rows.map((row) => row['actor_id'] as String).toSet().toList();
-              return FutureBuilder<List<Map<String, dynamic>>>(
+              return StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _chatsStream,
+                builder: (context, chatsSnapshot) {
+                  final matchedUserIds = <String>{};
+                  for (final chat in chatsSnapshot.data ?? const []) {
+                    final first = chat['user1_id'];
+                    final second = chat['user2_id'];
+                    final uid = supabase.auth.currentUser!.id;
+                    if (first == uid && second is String) {
+                      matchedUserIds.add(second);
+                    } else if (second == uid && first is String) {
+                      matchedUserIds.add(first);
+                    }
+                  }
+                  final pendingRows = rows.where(
+                    (row) => !matchedUserIds.contains(row['actor_id']),
+                  ).toList();
+                  if (pendingRows.isEmpty) {
+                    return const EmptyState(
+                      icon: Icons.favorite_rounded,
+                      title: 'كل الإعجابات الجديدة تمت مراجعتها',
+                      subtitle: 'ستظهر هنا الإعجابات التي لم تتحول بعد إلى تطابق.',
+                    );
+                  }
+                  final ids = pendingRows.map((row) => row['actor_id'] as String).toSet().toList();
+                  return FutureBuilder<List<Map<String, dynamic>>>(
                 future: supabase
                     .from('discovery_profiles')
                     .select('id,name,age,gender,avatar_url')
@@ -97,7 +123,7 @@ class _LikesScreenState extends State<LikesScreen> {
                   final people = {
                     for (final p in peopleSnapshot.data!) p['id'] as String: p
                   };
-                  final visible = rows
+                  final visible = pendingRows
                       .map((row) => people[row['actor_id'] as String])
                       .whereType<Map<String, dynamic>>()
                       .toList();
@@ -157,6 +183,8 @@ class _LikesScreenState extends State<LikesScreen> {
                       );
                     },
                   );
+                },
+              );
                 },
               );
             },

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../app.dart';
 import '../widgets/ui.dart';
 import 'blocked_users_screen.dart';
+import '../services/chat_sound_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.profile});
@@ -16,6 +17,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   late Map<String, dynamic> _profile;
   bool _saving = false;
+  bool _chatSoundsEnabled = ChatSoundService.instance.enabled;
 
   static const _cities = ['دمشق','ريف دمشق','حلب','حمص','حماة','اللاذقية','طرطوس','إدلب','درعا','السويداء','دير الزور','الرقة','الحسكة','القنيطرة','خارج سوريا'];
   static const _education = ['غير محدد','ثانوية','معهد','دبلوم','بكالوريوس','ماجستير','دكتوراه','أخرى'];
@@ -72,6 +74,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _setChatSoundsEnabled(bool value) async {
+    await ChatSoundService.instance.setEnabled(value);
+    if (!mounted) return;
+    setState(() => _chatSoundsEnabled = value);
   }
 
   Future<void> _setPhotoBlurred(bool value) async {
@@ -155,6 +163,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   secondary: const CircleAvatar(backgroundColor: Color(0xFFEAF1EC), child: Icon(Icons.blur_on_rounded, color: Color(0xFF0F5132))),
                   title: const Text('تمويه صورتي في الاستكشاف', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('يمكن للآخرين الضغط على الصورة لعرضها أثناء التجربة.', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9EFEA))),
+                child: SwitchListTile.adaptive(
+                  value: _chatSoundsEnabled,
+                  onChanged: _setChatSoundsEnabled,
+                  activeColor: const Color(0xFF0F5132),
+                  secondary: const CircleAvatar(backgroundColor: Color(0xFFEAF1EC), child: Icon(Icons.volume_up_rounded, color: Color(0xFF0F5132))),
+                  title: const Text('أصوات المحادثة', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('نغمة عند إرسال رسالة أو وصول رسالة جديدة داخل المحادثة.', style: TextStyle(fontSize: 11)),
                 ),
               ),
               const SizedBox(height: 14),

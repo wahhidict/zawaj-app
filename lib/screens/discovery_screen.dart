@@ -23,6 +23,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   String _educationFilter = 'الكل';
   String _maritalFilter = 'الكل';
   List<Map<String, dynamic>> _candidates = [];
+  Set<String> _favoriteIds = {};
   int _index = 0;
   bool _loading = true;
   bool _busy = false;
@@ -44,9 +45,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         supabase.from('chats').select('user1_id,user2_id').or('user1_id.eq.$userId,user2_id.eq.$userId'),
         supabase.from('likes').select('target_id').eq('actor_id', userId),
         supabase.from('blocks').select('blocker_id,blocked_id'),
+        supabase.from('favorites').select('profile_id').eq('user_id', userId),
       ]);
       final skippedIds = (results[0] as List).map((row) => row['skipped_user_id'] as String).toSet();
       final likedIds = (results[2] as List).map((row) => row['target_id'] as String).toSet();
+      final favoriteIds = (results[4] as List).map((row) => row['profile_id'] as String).toSet();
       final blockedIds = <String>{};
       for (final row in results[3] as List) {
         blockedIds.add(row['blocker_id'] as String);
@@ -83,7 +86,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       }).map((row) => Map<String, dynamic>.from(row)).toList();
 
       if (!mounted) return;
-      setState(() { _candidates = visible; _index = 0; _loading = false; });
+      setState(() { _candidates = visible; _favoriteIds = favoriteIds; _index = 0; _loading = false; });
     } catch (error) {
       if (!mounted) return;
       setState(() { _loading = false; _error = _messageFor(error); });
@@ -153,6 +156,116 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   void _toast(String text) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
+
+  Future<void> _toggleFavorite(Map<String, dynamic> candidate) async {
+    final id = candidate['id'] as String;
+    final wasSaved = _favoriteIds.contains(id);
+    setState(() {
+      if (wasSaved) { _favoriteIds.remove(id); } else { _favoriteIds.add(id); }
+    });
+    try {
+      if (wasSaved) {
+        await supabase.from('favorites').delete()
+          .eq('user_id', supabase.auth.currentUser!.id).eq('profile_id', id);
+      } else {
+        await supabase.from('favorites').insert({
+          'user_id': supabase.auth.currentUser!.id,
+          'profile_id': id,
+        });
+      }
+      _toast(wasSaved ? 'أُزيل من المفضلة.' : 'تم الحفظ في المفضلة.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasSaved) { _favoriteIds.add(id); } else { _favoriteIds.remove(id); }
+      });
+      _toast('تعذر تحديث المفضلة. حاول مجدداً.');
+    }
+  }
+
+  Future<void> _openProfileDetails(Map<String, dynamic> candidate) async {
+    final uid = supabase.auth.currentUser!.id;
+    try {
+      await supabase.from('profile_visits').upsert({
+        'visitor_id': uid,
+        'visited_id': candidate['id'],
+      }, onConflict: 'visitor_id,visited_id,visit_day', ignoreDuplicates: true);
+    } catch (_) {
+      // Profile details remain available if visit tracking is temporarily unavailable.
+    }
+    if (!mounted) return;
+    final name = candidate['name'] as String? ?? 'مستخدم مودة';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 96, height: 96,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.fromBorderSide(BorderSide(color: MawaddaPalette.gold, width: 2)),
+              ),
+              child: ClipOval(
+                child: (candidate['avatar_url'] as String?)?.isNotEmpty == true
+                    ? ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: candidate['photo_blurred'] == true ? 12 : 0,
+                          sigmaY: candidate['photo_blurred'] == true ? 12 : 0,
+                        ),
+                        child: Image.network(candidate['avatar_url'] as String, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const ColoredBox(
+                            color: Color(0xFFEAF1EC),
+                            child: Icon(Icons.person_rounded, size: 54, color: MawaddaPalette.emerald),
+                          ),
+                        ),
+                      )
+                    : const ColoredBox(
+                        color: Color(0xFFEAF1EC),
+                        child: Icon(Icons.person_rounded, size: 54, color: MawaddaPalette.emerald),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: MawaddaPalette.ink)),
+            Text('${candidate['age'] ?? ''} سنة · ${candidate['city'] ?? 'غير محدد'}',
+              style: const TextStyle(color: MawaddaPalette.muted, fontSize: 12)),
+            const SizedBox(height: 18),
+            Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+              _detailPill(Icons.school_outlined, candidate['education'] as String? ?? 'غير محدد'),
+              _detailPill(Icons.favorite_border_rounded, candidate['marital_status'] as String? ?? 'غير محدد'),
+            ]),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () { Navigator.pop(sheetContext); _toggleFavorite(candidate); },
+                icon: Icon(_favoriteIds.contains(candidate['id']) ? Icons.bookmark : Icons.bookmark_border),
+                label: Text(_favoriteIds.contains(candidate['id']) ? 'محفوظ بالمفضلة' : 'إضافة للمفضلة'),
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton.icon(
+                onPressed: () { Navigator.pop(sheetContext); _like(); },
+                icon: const Icon(Icons.favorite_rounded),
+                label: const Text('إعجاب'),
+              )),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailPill(IconData icon, String label) => Chip(
+    avatar: Icon(icon, size: 16, color: MawaddaPalette.emerald),
+    label: Text(label),
+    backgroundColor: const Color(0xFFEAF1EC),
+    side: BorderSide.none,
+  );
+
 
   @override
   Widget build(BuildContext context) {
@@ -243,13 +356,19 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 320),
                                 transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(.07, 0), end: Offset.zero).animate(animation), child: child)),
-                                child: _CandidateCard(key: ValueKey(candidate['id']), candidate: candidate),
+                                child: _CandidateCard(
+                                  key: ValueKey(candidate['id']),
+                                  candidate: candidate,
+                                  onDetails: () => _openProfileDetails(candidate),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 18),
                             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                               _actionButton(icon: Icons.close_rounded, color: const Color(0xFFBE6A6A), background: const Color(0xFFF9EDED), onTap: _skip, tooltip: 'تخطي'),
-                              const SizedBox(width: 28),
+                              const SizedBox(width: 14),
+                              _actionButton(icon: _favoriteIds.contains(candidate['id']) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: const Color(0xFFB18A43), background: const Color(0xFFF8F3E8), onTap: () => _toggleFavorite(candidate), tooltip: 'المفضلة'),
+                              const SizedBox(width: 14),
                               _actionButton(icon: Icons.check_rounded, color: Colors.white, background: const Color(0xFF0F5132), onTap: _like, tooltip: 'إعجاب', large: true),
                             ]),
                             const SizedBox(height: 5),
@@ -346,19 +465,62 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  Widget _actionButton({required IconData icon, required Color color, required Color background, required VoidCallback onTap, required String tooltip, bool large = false}) {
-    final size = large ? 68.0 : 58.0;
+  Widget _actionButton({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    required VoidCallback onTap,
+    required String tooltip,
+    bool large = false,
+  }) {
+    final size = large ? 70.0 : 60.0;
+    final primary = large;
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: background,
-        shape: const CircleBorder(),
-        elevation: large ? 5 : 1,
-        shadowColor: background.withValues(alpha: .25),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _busy ? null : onTap,
-          child: SizedBox(width: size, height: size, child: Center(child: Icon(icon, size: large ? 31 : 29, color: color))),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: primary
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1B6A4D), Color(0xFF0B3D2E)],
+                )
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [background, const Color(0xFFFFFFFF)],
+                ),
+          border: Border.all(
+            color: primary ? const Color(0xFFD8BC78) : const Color(0xFFE9E2D4),
+            width: primary ? 1.6 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: (primary ? const Color(0xFF0B3D2E) : background)
+                  .withValues(alpha: primary ? .24 : .13),
+              blurRadius: primary ? 20 : 12,
+              offset: const Offset(0, 7),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _busy ? null : onTap,
+            child: Center(
+              child: Icon(
+                icon,
+                size: primary ? 32 : 27,
+                color: primary ? const Color(0xFFFFFDF7) : color,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -366,8 +528,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 }
 
 class _CandidateCard extends StatefulWidget {
-  const _CandidateCard({super.key, required this.candidate});
+  const _CandidateCard({super.key, required this.candidate, required this.onDetails});
   final Map<String, dynamic> candidate;
+  final VoidCallback onDetails;
 
   @override
   State<_CandidateCard> createState() => _CandidateCardState();
@@ -404,6 +567,18 @@ class _CandidateCardState extends State<_CandidateCard> {
                 )
               else
                 _photoPlaceholder(),
+              Positioned(
+                top: 14, right: 14,
+                child: Material(
+                  color: Colors.black.withValues(alpha: .42),
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'عرض تفاصيل الملف',
+                    onPressed: widget.onDetails,
+                    icon: const Icon(Icons.info_outline_rounded, color: Colors.white, size: 21),
+                  ),
+                ),
+              ),
               if (shouldBlur && photo != null && photo.isNotEmpty)
                 Positioned(
                   top: 16,
