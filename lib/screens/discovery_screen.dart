@@ -204,7 +204,32 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AvatarView(url: candidate['avatar_url'] as String?, name: name, size: 96),
+            Container(
+              width: 96, height: 96,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.fromBorderSide(BorderSide(color: MawaddaPalette.gold, width: 2)),
+              ),
+              child: ClipOval(
+                child: (candidate['avatar_url'] as String?)?.isNotEmpty == true
+                    ? ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: candidate['photo_blurred'] == true ? 12 : 0,
+                          sigmaY: candidate['photo_blurred'] == true ? 12 : 0,
+                        ),
+                        child: Image.network(candidate['avatar_url'] as String!, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const ColoredBox(
+                            color: Color(0xFFEAF1EC),
+                            child: Icon(Icons.person_rounded, size: 54, color: MawaddaPalette.emerald),
+                          ),
+                        ),
+                      )
+                    : const ColoredBox(
+                        color: Color(0xFFEAF1EC),
+                        child: Icon(Icons.person_rounded, size: 54, color: MawaddaPalette.emerald),
+                      ),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: MawaddaPalette.ink)),
             Text('${candidate['age'] ?? ''} سنة · ${candidate['city'] ?? 'غير محدد'}',
