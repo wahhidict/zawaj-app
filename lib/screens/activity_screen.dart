@@ -25,12 +25,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
     super.initState();
     _uid = supabase.auth.currentUser!.id;
     _likes = supabase.from('likes').stream(primaryKey: ['actor_id', 'target_id'])
-        .eq('target_id', _uid).order('created_at', ascending: false);
-    _chats = supabase.from('chats').stream(primaryKey: ['id']);
+        .eq('target_id', _uid).order('created_at', ascending: false).asBroadcastStream();
+    _chats = supabase.from('chats').stream(primaryKey: ['id']).asBroadcastStream();
     _favorites = supabase.from('favorites').stream(primaryKey: ['user_id', 'profile_id'])
-        .eq('user_id', _uid).order('created_at', ascending: false);
+        .eq('user_id', _uid).order('created_at', ascending: false).asBroadcastStream();
     _visits = supabase.from('profile_visits').stream(primaryKey: ['id'])
-        .eq('visited_id', _uid).order('created_at', ascending: false);
+        .eq('visited_id', _uid).order('created_at', ascending: false).asBroadcastStream();
   }
 
   Set<String> _matchedIds(List<Map<String, dynamic>> chats) {
