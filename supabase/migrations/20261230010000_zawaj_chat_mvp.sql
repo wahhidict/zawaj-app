@@ -142,6 +142,8 @@ revoke all on public.profiles, public.skipped_users, public.chats, public.messag
 grant select (id,name,age,gender,avatar_url,created_at,updated_at) on public.profiles to authenticated;
 grant insert (id,name,birth_date,age,gender,avatar_url) on public.profiles to authenticated;
 grant update (name,birth_date,age,gender,avatar_url) on public.profiles to authenticated;
+-- PostgREST upsert requires table-level INSERT and UPDATE; RLS still limits writes to the caller's own profile.
+grant insert, update on table public.profiles to authenticated;
 
 grant select, insert (user_id,skipped_user_id), delete on public.skipped_users to authenticated;
 grant select on public.chats to authenticated;
