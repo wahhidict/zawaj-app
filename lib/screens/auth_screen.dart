@@ -52,6 +52,25 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
+      _showError('أدخل بريدك الإلكتروني أولاً لاستعادة كلمة المرور.');
+      return;
+    }
+    setState(() { _busy = true; _notice = null; });
+    try {
+      await supabase.auth.resetPasswordForEmail(email);
+      if (mounted) setState(() => _notice = 'إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.');
+    } on AuthException catch (error) {
+      _showError(_authMessage(error));
+    } catch (_) {
+      _showError('تعذر إرسال رابط الاستعادة. حاول لاحقاً.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String _authMessage(AuthException error) {
     final message = error.message.toLowerCase();
     if (message.contains('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
@@ -147,6 +166,14 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       validator: (value) => (value ?? '').length < 8 ? 'كلمة المرور يجب ألا تقل عن 8 أحرف' : null,
                     ),
+                    if (!_isSignUp)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: _busy ? null : _resetPassword,
+                          child: const Text('نسيت كلمة المرور؟', style: TextStyle(color: Color(0xFF0F5132), fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                     if (_notice != null) ...[
                       const SizedBox(height: 14),
                       Container(
