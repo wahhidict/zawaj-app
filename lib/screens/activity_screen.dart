@@ -66,9 +66,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
       ));
       if (match['matched'] == true) { widget.onOpenChats(); }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر إرسال الإعجاب. حاول مجدداً.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر إرسال الإعجاب. حاول مجدداً.')),
+        );
+      }
     } finally {
       _busy.remove(id);
       if (mounted) setState(() {});
