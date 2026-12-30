@@ -346,19 +346,62 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     );
   }
 
-  Widget _actionButton({required IconData icon, required Color color, required Color background, required VoidCallback onTap, required String tooltip, bool large = false}) {
-    final size = large ? 68.0 : 58.0;
+  Widget _actionButton({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    required VoidCallback onTap,
+    required String tooltip,
+    bool large = false,
+  }) {
+    final size = large ? 70.0 : 60.0;
+    final primary = large;
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: background,
-        shape: const CircleBorder(),
-        elevation: large ? 5 : 1,
-        shadowColor: background.withValues(alpha: .25),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _busy ? null : onTap,
-          child: SizedBox(width: size, height: size, child: Center(child: Icon(icon, size: large ? 31 : 29, color: color))),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: primary
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1B6A4D), Color(0xFF0B3D2E)],
+                )
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [background, const Color(0xFFFFFFFF)],
+                ),
+          border: Border.all(
+            color: primary ? const Color(0xFFD8BC78) : const Color(0xFFE9E2D4),
+            width: primary ? 1.6 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: (primary ? const Color(0xFF0B3D2E) : background)
+                  .withValues(alpha: primary ? .24 : .13),
+              blurRadius: primary ? 20 : 12,
+              offset: const Offset(0, 7),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _busy ? null : onTap,
+            child: Center(
+              child: Icon(
+                icon,
+                size: primary ? 32 : 27,
+                color: primary ? const Color(0xFFFFFDF7) : color,
+              ),
+            ),
+          ),
         ),
       ),
     );
