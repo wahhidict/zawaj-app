@@ -3,15 +3,15 @@ class AppConfig {
 
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://tvylfueqtysgwroeoanm.supabase.co',
+    defaultValue: 'https://ysyfbbzktxzbhhfmfker.supabase.co',
   );
 
   // Publishable key only. Never place a Supabase secret/service_role key in a mobile app.
   static const supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_NTMHzls_Th-t3vmvm_5M0w_w9Ws9zYY',
+    defaultValue: 'sb_publishable_8Rva_Jp12uUohCU3Ki-jkg_1upr5_eB',
   );
 
-  static const schema = 'zawaj';
+  static const schema = 'public';
   static const avatarBucket = 'avatars';
 }
