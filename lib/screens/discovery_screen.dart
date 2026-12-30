@@ -15,6 +15,8 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   late String _genderFilter;
+  int _minAge = 18;
+  int _maxAge = 75;
   List<Map<String, dynamic>> _candidates = [];
   int _index = 0;
   bool _loading = true;
@@ -56,6 +58,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           .from('discovery_profiles')
           .select('id,name,age,gender,avatar_url,created_at')
           .eq('gender', _genderFilter)
+          .gte('age', _minAge)
+          .lte('age', _maxAge)
           .order('created_at', ascending: false)
           .limit(150);
 
@@ -168,6 +172,20 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             Text(_genderFilter == 'female' ? 'نساء' : 'رجال', style: const TextStyle(fontSize: 12, color: Color(0xFF7C8B82))),
           ]),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ActionChip(
+              avatar: const Icon(Icons.tune_rounded, size: 17),
+              label: Text(_minAge == 18 && _maxAge == 75 ? 'العمر: جميع الأعمار' : 'العمر: $_minAge–$_maxAge'),
+              onPressed: _openAgeFilter,
+              backgroundColor: const Color(0xFFEAF1EC),
+              side: const BorderSide(color: Color(0xFFDCE7DF)),
+              labelStyle: const TextStyle(color: Color(0xFF0F5132), fontWeight: FontWeight.w700, fontSize: 12),
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         Expanded(
           child: _loading
@@ -203,6 +221,50 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         ),
       ]),
     );
+  }
+
+  Future<void> _openAgeFilter() async {
+    var draft = RangeValues(_minAge.toDouble(), _maxAge.toDouble());
+    final selected = await showModalBottomSheet<RangeValues>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 26),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('تحديد الفئة العمرية', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF182A20))),
+              const SizedBox(height: 6),
+              const Text('اعرض الملفات ضمن العمر الذي يناسبك.', style: TextStyle(color: Color(0xFF7C8B82), fontSize: 12)),
+              const SizedBox(height: 18),
+              Center(child: Text('${draft.start.round()} – ${draft.end.round()} سنة', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F5132)))),
+              RangeSlider(
+                values: draft,
+                min: 18,
+                max: 75,
+                divisions: 57,
+                labels: RangeLabels('${draft.start.round()}', '${draft.end.round()}'),
+                activeColor: const Color(0xFF0F5132),
+                onChanged: (value) => setSheetState(() => draft = value),
+              ),
+              Row(children: [
+                TextButton(onPressed: () => setSheetState(() => draft = const RangeValues(18, 75)), child: const Text('إعادة ضبط')),
+                const Spacer(),
+                FilledButton(onPressed: () => Navigator.pop(sheetContext, draft), child: const Text('تطبيق')),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _minAge = selected.start.round();
+      _maxAge = selected.end.round();
+    });
+    _loadCandidates();
   }
 
   Widget _filterChip(String title, String value) {
