@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../widgets/ui.dart';
+import 'blocked_users_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.profile});
@@ -32,7 +33,29 @@ class ProfileScreen extends StatelessWidget {
                   const Row(children: [Icon(Icons.verified_user_outlined, color: Color(0xFF0F5132), size: 19), SizedBox(width: 9), Expanded(child: Text('تاريخ الميلاد لا يظهر للآخرين.', style: TextStyle(fontSize: 12, color: Color(0xFF637269))))]),
                 ]),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: const BorderSide(color: Color(0xFFE9EFEA)),
+                ),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFF8EEEE),
+                    child: Icon(Icons.block_rounded, color: Color(0xFF9B5353)),
+                  ),
+                  title: const Text('الحسابات المحظورة',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('عرض المحظورين وإلغاء الحظر عند الحاجة'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const BlockedUsersScreen(),
+                  )),
+                ),
+              ),
+              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(color: const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(20)),
