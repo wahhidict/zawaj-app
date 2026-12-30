@@ -10,10 +10,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gender = profile['gender'] == 'male' ? 'ذكر' : 'أنثى';
-    final birthDate = DateTime.parse(profile['birth_date'] as String);
-    final now = DateTime.now();
-    var currentAge = now.year - birthDate.year;
-    if (now.month < birthDate.month || (now.month == birthDate.month && now.day < birthDate.day)) currentAge--;
+    final currentAge = profile['age'] as int;
     return SafeArea(
       child: Column(children: [
         const BrandHeader(title: 'حسابي', subtitle: 'بياناتك ومساحتك الخاصة'),
