@@ -39,7 +39,8 @@ class MawaddaTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: canvas,
-      textTheme: GoogleFonts.cairoTextTheme().apply(
+      textTheme: ThemeData.light().textTheme.apply(
+        fontFamily: GoogleFonts.cairo().fontFamily,
         bodyColor: ink,
         displayColor: ink,
       ),
