@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mawadda-android-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   SUPABASE_URL: https://ysyfbbzktxzbhhfmfker.supabase.co
   SUPABASE_PUBLISHABLE_KEY: sb_publishable_8Rva_Jp12uUohCU3Ki-jkg_1upr5_eB
