@@ -41,14 +41,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _markAllRead(List<Map<String, dynamic>> rows) async {
     final unread = rows.where((row) => row['is_read'] != true).length;
-    if (unread == 0) return;
+    if (unread == 0) { return; }
     try {
       await supabase.from('notifications').update({'is_read': true})
         .eq('user_id', supabase.auth.currentUser!.id).eq('is_read', false);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تعذر تحديث الإشعارات. حاول مجدداً.')),
-      );
+      ); }
     }
   }
 
@@ -96,14 +96,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const EmptyState(
+          if (snapshot.hasError) { return const EmptyState(
             icon: Icons.cloud_off_rounded, title: 'تعذر تحميل الإشعارات',
-            subtitle: 'تحقق من اتصال الإنترنت وحاول مجدداً.');
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            subtitle: 'تحقق من اتصال الإنترنت وحاول مجدداً.'); }
+          if (!snapshot.hasData) { return const Center(child: CircularProgressIndicator()); }
           final rows = snapshot.data!;
-          if (rows.isEmpty) return const EmptyState(
+          if (rows.isEmpty) { return const EmptyState(
             icon: Icons.notifications_none_rounded, title: 'لا توجد إشعارات حالياً',
-            subtitle: 'سنخبرك هنا عندما يصلك إعجاب أو رسالة أو زيارة جديدة.');
+            subtitle: 'سنخبرك هنا عندما يصلك إعجاب أو رسالة أو زيارة جديدة.'); }
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
             itemCount: rows.length,
