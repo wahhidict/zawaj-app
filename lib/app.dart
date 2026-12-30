@@ -97,9 +97,6 @@ class _MainShellState extends State<MainShell> {
   StreamSubscription<List<Map<String, dynamic>>>? _notificationSubscription;
   final Set<String> _knownNotificationIds = {};
   bool _hasInitialNotificationsSnapshot = false;
-  StreamSubscription<List<Map<String, dynamic>>>? _likesNotificationSubscription;
-  final Set<String> _knownIncomingLikes = {};
-  bool _hasInitialLikesSnapshot = false;
 
   @override
   void initState() {
@@ -127,49 +124,6 @@ class _MainShellState extends State<MainShell> {
         .asBroadcastStream();
     _notificationSubscription = _notifications.listen(_handleNotifications, onError: (_) {});
 
-    _likesNotificationSubscription = _incomingLikes.listen(
-      _handleIncomingLikes,
-      onError: (_) {},
-    );
-  }
-
-  void _handleIncomingLikes(List<Map<String, dynamic>> rows) {
-    final newLikes = <Map<String, dynamic>>[];
-    for (final row in rows) {
-      final actorId = row['actor_id'];
-      final targetId = row['target_id'];
-      if (actorId is! String || targetId is! String) continue;
-      final key = '$actorId:$targetId';
-      if (!_hasInitialLikesSnapshot) {
-        _knownIncomingLikes.add(key);
-      } else if (_knownIncomingLikes.add(key)) {
-        newLikes.add(row);
-      }
-    }
-
-    if (!_hasInitialLikesSnapshot) {
-      _hasInitialLikesSnapshot = true;
-      return;
-    }
-    if (!mounted || newLikes.isEmpty) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(newLikes.length == 1
-                ? 'وصلك إعجاب جديد 💚'
-                : 'وصلك ${newLikes.length} إعجابات جديدة 💚'),
-            action: SnackBarAction(
-              label: 'عرض',
-              textColor: const Color(0xFFFFE6A6),
-              onPressed: () => setState(() => _index = 1),
-            ),
-          ),
-        );
-    });
   }
 
   void _handleNotifications(List<Map<String, dynamic>> rows) {
@@ -207,7 +161,6 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
-    _likesNotificationSubscription?.cancel();
     _notificationSubscription?.cancel();
     super.dispose();
   }
