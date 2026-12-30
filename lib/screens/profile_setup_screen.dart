@@ -22,6 +22,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _picker = ImagePicker();
   DateTime? _birthDate;
   String _gender = 'male';
+  String _city = 'دمشق';
+  String _education = 'غير محدد';
+  String _maritalStatus = 'غير محدد';
+  bool _photoBlurred = true;
   Uint8List? _imageBytes;
   String? _imageExt;
   bool _busy = false;
@@ -90,6 +94,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         'p_age': _age,
         'p_gender': _gender,
         'p_avatar_url': avatarUrl,
+        'p_city': _city,
+        'p_education': _education,
+        'p_marital_status': _maritalStatus,
+        'p_photo_blurred': _photoBlurred,
       });
       widget.onSaved();
     } on StorageException catch (error) {
@@ -174,7 +182,37 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     const SizedBox(width: 12),
                     _genderChoice('female', 'أنثى', Icons.female_rounded),
                   ]),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
+                  _profileDropdown(
+                    label: 'المدينة',
+                    value: _city,
+                    values: const ['دمشق','ريف دمشق','حلب','حمص','حماة','اللاذقية','طرطوس','إدلب','درعا','السويداء','دير الزور','الرقة','الحسكة','القنيطرة','خارج سوريا'],
+                    onChanged: (value) => setState(() => _city = value),
+                  ),
+                  const SizedBox(height: 14),
+                  _profileDropdown(
+                    label: 'المستوى التعليمي',
+                    value: _education,
+                    values: const ['غير محدد','ثانوية','معهد','دبلوم','بكالوريوس','ماجستير','دكتوراه','أخرى'],
+                    onChanged: (value) => setState(() => _education = value),
+                  ),
+                  const SizedBox(height: 14),
+                  _profileDropdown(
+                    label: 'الحالة الاجتماعية',
+                    value: _maritalStatus,
+                    values: const ['غير محدد','أعزب','متزوج','مطلق','أرمل'],
+                    onChanged: (value) => setState(() => _maritalStatus = value),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: _photoBlurred,
+                    activeColor: const Color(0xFF0F5132),
+                    title: const Text('تمويه صورتي في الاستكشاف', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    subtitle: const Text('يمكن للآخرين الضغط على الصورة لعرضها أثناء التجربة.', style: TextStyle(fontSize: 11)),
+                    onChanged: (value) => setState(() => _photoBlurred = value),
+                  ),
+                  const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: _busy ? null : _save,
                     child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('حفظ ومتابعة'),
@@ -187,6 +225,25 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _profileDropdown({
+    required String label,
+    required String value,
+    required List<String> values,
+    required ValueChanged<String> onChanged,
+  }) {
+    return DropdownButtonFormField<String>(
+      value: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.expand_more_rounded, color: Color(0xFF0F5132)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      items: values.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+      onChanged: (next) { if (next != null) onChanged(next); },
     );
   }
 

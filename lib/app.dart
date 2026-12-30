@@ -48,7 +48,7 @@ class _ProfileGateState extends State<ProfileGate> {
   Future<Map<String, dynamic>?> _loadProfile() async {
     return supabase
         .from('profiles')
-        .select('id,name,age,gender,avatar_url,created_at,updated_at')
+        .select('id,name,age,gender,avatar_url,city,education,marital_status,photo_blurred,created_at,updated_at')
         .eq('id', widget.userId)
         .maybeSingle();
   }
