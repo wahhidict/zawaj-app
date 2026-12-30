@@ -32,6 +32,7 @@
 3. `20261230030000_matching_likes_blocks_reports.sql`
 4. `20261230040000_index_report_foreign_keys.sql`
 5. `20261230050000_move_definer_helpers_private.sql`
+6. `20261230060000_revoke_direct_profile_writes.sql`
 
 الجداول: `profiles`, `skipped_users`, `chats`, `messages`, `likes`, `blocks`, `reports`.
 
