@@ -103,8 +103,12 @@ class _MainShellState extends State<MainShell> {
     _incomingLikes = supabase
         .from('likes')
         .stream(primaryKey: ['actor_id', 'target_id'])
-        .eq('target_id', uid);
-    _myChats = supabase.from('chats').stream(primaryKey: ['id']);
+        .eq('target_id', uid)
+        .asBroadcastStream();
+    _myChats = supabase
+        .from('chats')
+        .stream(primaryKey: ['id'])
+        .asBroadcastStream();
     _unreadMessages = supabase
         .from('messages')
         .stream(primaryKey: ['id'])
