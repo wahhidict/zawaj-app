@@ -64,7 +64,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ? 'أصبحتما متوافقين! يمكنكما بدء المحادثة 💚'
             : 'تم إرسال الإعجاب بنجاح.'),
       ));
-      if (match['matched'] == true) widget.onOpenChats();
+      if (match['matched'] == true) { widget.onOpenChats(); }
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تعذر إرسال الإعجاب. حاول مجدداً.')),
@@ -142,8 +142,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget _matchesView() => StreamBuilder<List<Map<String, dynamic>>>(
     stream: _chats,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return _errorState();
-      if (!snapshot.hasData) return _loading();
+      if (snapshot.hasError) { return _errorState(); }
+      if (!snapshot.hasData) { return _loading(); }
       return _peopleContent(_matchedIds(snapshot.data!),
         emptyTitle: 'لا توجد توافقات بعد',
         emptySubtitle: 'عندما يكون الإعجاب متبادلاً ستجد توافقاتك هنا.',
@@ -183,16 +183,20 @@ class _ActivityScreenState extends State<ActivityScreen> {
     required String emptySubtitle,
     Widget Function(Map<String, dynamic>)? action,
   }) {
-    if (ids.isEmpty) return EmptyState(icon: Icons.people_outline_rounded,
-      title: emptyTitle, subtitle: emptySubtitle);
+    if (ids.isEmpty) {
+      return EmptyState(icon: Icons.people_outline_rounded,
+        title: emptyTitle, subtitle: emptySubtitle);
+    }
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _loadPeople(ids),
       builder: (context, snapshot) {
         if (snapshot.hasError) return _errorState();
         if (!snapshot.hasData) return _loading();
         final people = snapshot.data!;
-        if (people.isEmpty) return EmptyState(icon: Icons.people_outline_rounded,
-          title: emptyTitle, subtitle: emptySubtitle);
+        if (people.isEmpty) {
+          return EmptyState(icon: Icons.people_outline_rounded,
+            title: emptyTitle, subtitle: emptySubtitle);
+        }
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
           itemCount: people.length,
